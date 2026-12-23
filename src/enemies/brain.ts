@@ -336,6 +336,19 @@ function goHome(w: World, a: Agent): void {
   goTo(w, a, route.points[a.routeIndex], WALK);
 }
 
+/** Loses interest, whatever it was doing, and goes back to its round. */
+export function relax(w: World, a: Agent): void {
+  a.alertAt = -1;
+  a.huntUntil = a.noise = 0;
+  if (a.state === 'patrol' || a.state === 'return') return;
+  endBurst(w, a);
+  halt(a);
+  w.flankers.release(a.id);
+  a.visible = a.blocked = false;
+  a.waitUntil = 0;
+  goHome(w, a);
+}
+
 function decide(w: World, a: Agent): void {
   if (w.clock - a.lastSeen > 5) search(w, a);
   else if (a.pose.position.distanceTo(a.lastKnown) > 11 && w.random() < 0.5) startAdvance(w, a);

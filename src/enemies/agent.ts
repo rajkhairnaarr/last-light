@@ -21,6 +21,8 @@ export interface World {
   highHitAt: number;
   /** When the player last fired: a sniper up high is not left in peace. */
   provokedAt: number;
+  /** Free roam: after this many seconds without a shot from the player they take no notice. 0: never. */
+  peace: number;
   /** Difficulty: multiplies the chance to hit. */
   aim: number;
   /** Difficulty: shorter pauses between hits on a flyer, harder hits. */

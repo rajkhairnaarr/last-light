@@ -21,26 +21,12 @@ export const PACE = {
   quiet: 25, stragglers: 2, again: 5,
 } as const;
 
-export const createRunState = (): RunState => ({ stage: 'idle', wave: 0, waves: WAVES.length, left: 0, kills: 0, deaths: 0, time: 0, title: '', line: '', noteId: 0, area: new THREE.Vector3() });
+export const createRunState = (): RunState => ({ stage: 'idle', roam: false, wave: 0, waves: WAVES.length, left: 0, kills: 0, deaths: 0, time: 0, title: '', line: '', noteId: 0, area: new THREE.Vector3() });
 
-/** Five waves, then the run to the boat. Only kills move it on, so flying off can neither skip nor stall it. */
-export function createWaves(ctx: GameContext, host: WaveHost, random: () => number) {
-  const run = ctx.run;
+/** Where a robot can walk in from: unseen and not too close. Shared by the waves and free roam. */
+export function createSpawnSearch(ctx: GameContext, random: () => number) {
   const eye = new THREE.Vector3(), probe = new THREE.Vector3();
-  let timer = 0, sent = 0, waiting = 0, nextAt = 0, clock = 0, opened = 0, quietFrom = 0;
   const recent: { p: THREE.Vector3; t: number }[] = [];
-  const event = { index: 0, status: 'start' as 'start' | 'clear' };
-  // A shot exchanged: a robot hit, a robot firing, or the player hurt. The player's misses do not count.
-  const exchanged = () => { quietFrom = clock; };
-  ctx.events.on('enemy:hit', exchanged);
-  ctx.events.on('player:damage', exchanged);
-  ctx.events.on('weapon:fire', (e) => { if (!e.byPlayer) exchanged(); });
-
-  function say(title: string, line: string): void {
-    run.title = title;
-    run.line = line;
-    run.noteId++;
-  }
 
   function exposed(p: THREE.Vector3): { los: boolean; seen: boolean } {
     const player = ctx.player;
@@ -55,23 +41,52 @@ export function createWaves(ctx: GameContext, host: WaveHost, random: () => numb
     return { los, seen };
   }
 
-  /** The best place in the area to walk in from, unseen if there is one. */
-  function place(area: Area, plain: boolean, any = false): { at: SpawnPoint; routes: PatrolRoute[] } | null {
-    const level = ctx.level, player = ctx.player.position;
-    const routes = level.patrolRoutes.filter((r) => r.area === area);
-    let best: SpawnPoint | null = null, rank = Infinity;
-    const offer = (at: SpawnPoint, base: number) => {
-      const d = at.position.distanceTo(player);
-      if (d < (plain ? PACE.openDistance : PACE.minDistance) || recent.some((r) => clock - r.t < 6 && r.p.distanceTo(at.position) < 2.5)) return;
-      const v = exposed(at.position);
-      if (v.seen && !plain) return;
-      // Somebody right on top of the area must not hold the wave up: then they walk over from next door.
-      const score = any ? at.position.distanceTo(run.area) : base + (v.los ? 1 : 0) + random() * 1.5;
-      if (score < rank) { rank = score; best = at; }
-    };
-    for (const s of level.enemySpawns) if (any || s.area === area) offer(s, 0);
-    for (const r of routes) for (const position of r.points) offer({ position, yaw: random() * 6.28, area }, 1.5);
-    return best && { at: best, routes };
+  return {
+    reset(): void { recent.length = 0; },
+    /** Keeps the next one from the same spot for a while. */
+    used(p: THREE.Vector3, clock: number): void {
+      recent.push({ p, t: clock });
+      if (recent.length > 8) recent.shift();
+    },
+    /**
+     * The best place in the area to walk in from, unseen if there is one. `plain`: in sight will do,
+     * further off. `nearest`: anywhere at all, as close to that point as can be.
+     */
+    place(area: Area, clock: number, plain: boolean, nearest?: THREE.Vector3): { at: SpawnPoint; routes: PatrolRoute[] } | null {
+      const level = ctx.level, player = ctx.player.position;
+      const routes = level.patrolRoutes.filter((r) => r.area === area);
+      let best: SpawnPoint | null = null, rank = Infinity;
+      const offer = (at: SpawnPoint, base: number) => {
+        const d = at.position.distanceTo(player);
+        if (d < (plain ? PACE.openDistance : PACE.minDistance) || recent.some((r) => clock - r.t < 6 && r.p.distanceTo(at.position) < 2.5)) return;
+        const v = exposed(at.position);
+        if (v.seen && !plain) return;
+        const score = nearest ? at.position.distanceTo(nearest) : base + (v.los ? 1 : 0) + random() * 1.5;
+        if (score < rank) { rank = score; best = at; }
+      };
+      for (const s of level.enemySpawns) if (nearest || s.area === area) offer(s, 0);
+      for (const r of routes) for (const position of r.points) offer({ position, yaw: random() * 6.28, area }, 1.5);
+      return best && { at: best, routes };
+    },
+  };
+}
+
+/** Five waves, then the run to the boat. Only kills move it on, so flying off can neither skip nor stall it. */
+export function createWaves(ctx: GameContext, host: WaveHost, random: () => number) {
+  const run = ctx.run;
+  const spots = createSpawnSearch(ctx, random);
+  let timer = 0, sent = 0, waiting = 0, nextAt = 0, clock = 0, opened = 0, quietFrom = 0;
+  const event = { index: 0, status: 'start' as 'start' | 'clear' };
+  // A shot exchanged: a robot hit, a robot firing, or the player hurt. The player's misses do not count.
+  const exchanged = () => { quietFrom = clock; };
+  ctx.events.on('enemy:hit', exchanged);
+  ctx.events.on('player:damage', exchanged);
+  ctx.events.on('weapon:fire', (e) => { if (!e.byPlayer) exchanged(); });
+
+  function say(title: string, line: string): void {
+    run.title = title;
+    run.line = line;
+    run.noteId++;
   }
 
   function centre(area: Area): void {
@@ -87,7 +102,8 @@ export function createWaves(ctx: GameContext, host: WaveHost, random: () => numb
     if (host.aliveCount >= Math.min(active, RULES.maxActive) || clock < nextAt) return false;
     waiting += 0.25;
     nextAt = clock + 0.25;
-    const spot = place(areas[sent % areas.length], waiting > PACE.patience) ?? (waiting > PACE.patience * 1.6 ? place(areas[sent % areas.length], true, true) : null);
+    // Somebody right on top of the area must not hold the wave up: then they walk over from next door.
+    const spot = spots.place(areas[sent % areas.length], clock, waiting > PACE.patience) ?? (waiting > PACE.patience * 1.6 ? spots.place(areas[sent % areas.length], clock, true, run.area) : null);
     if (!spot) return false;
     const heavy = heavyEvery > 0 && sent % heavyEvery === heavyEvery - 1;
     const id = host.spawn(spot.at, {
@@ -95,8 +111,7 @@ export function createWaves(ctx: GameContext, host: WaveHost, random: () => numb
       alerted: alerted || spot.at.area !== areas[sent % areas.length], heavy, health: heavy ? HEAVY_HEALTH : health,
     });
     if (id < 0) return false;
-    recent.push({ p: spot.at.position, t: clock });
-    if (recent.length > 8) recent.shift();
+    spots.used(spot.at.position, clock);
     sent++;
     waiting = 0;
     nextAt = clock + PACE.gap;
@@ -131,7 +146,7 @@ export function createWaves(ctx: GameContext, host: WaveHost, random: () => numb
     const from = Math.max(0, ctx.save?.data.checkpoint ?? 0);
     timer = wait;
     sent = waiting = nextAt = clock = opened = quietFrom = 0;
-    recent.length = 0;
+    spots.reset();
     if (from >= WAVES.length) {
       run.wave = WAVES.length - 1;
       toBoat();

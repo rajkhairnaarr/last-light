@@ -3,15 +3,16 @@ import type { EnemiesApi, GameContext, PatrolRoute, SpawnPoint, System, TargetHi
 import { refreshShadows } from '../render/lightRig';
 import { type Agent, type World, between, createAgent } from './agent';
 import { Bodies, FALL_TIME } from './body';
-import { arrived, flankCost, startAdvance, think, THINK, worthIt } from './brain';
+import { arrived, flankCost, relax, startAdvance, think, THINK, worthIt } from './brain';
 import { createRescue } from './rescue';
 import { Searcher } from './search';
 import { goTo, halt, moveAgent, plantFeet } from './move';
 import { Nav } from './nav';
 import { RULES, Tokens, rayCapsule, raySphere } from './rules';
-import { alertGroup, hear } from './senses';
+import { alertGroup, atPeace, hear } from './senses';
 import { endBurst, updateBurst } from './shooting';
-import { createRunState, createWaves } from '../game/waves';
+import { ROAM, createRoam } from '../game/roam';
+import { type WaveHost, createRunState, createWaves } from '../game/waves';
 
 const FADE_AT = 6, FADE_TIME = 1.2;
 /** Seconds a hunt keeps following the player. */
@@ -28,7 +29,7 @@ export function createEnemies(ctx: GameContext, random: () => number = Math.rand
   let navigation: Nav | null = null;
   const agents: Agent[] = Array.from({ length: RULES.maxActive }, (_, i) => createAgent(i));
   const world: World = {
-    ctx, agents, shooters: new Tokens(3), flankers: new Tokens(1), clock: 0, highHitAt: 0, provokedAt: -99, aim: 1, danger: 1, maxShooters: RULES.maxShooters, random,
+    ctx, agents, shooters: new Tokens(3), flankers: new Tokens(1), clock: 0, highHitAt: 0, provokedAt: -99, peace: 0, aim: 1, danger: 1, maxShooters: RULES.maxShooters, random,
     search: new Searcher({ flankCost, worthIt, arrived }),
     get nav() { return (navigation ??= new Nav(ctx.level)); },
   };
@@ -207,6 +208,8 @@ export function createEnemies(ctx: GameContext, random: () => number = Math.rand
       const a = agents.find((o) => o.alive && o.id === id);
       if (!a || !(amount > 0)) return;
       a.health -= amount;
+      // A hit ends the truce, however it arrives.
+      if (world.peace) world.provokedAt = world.clock;
       const killed = a.health <= 0;
       struck.id = id;
       struck.headshot = headshot;
@@ -228,7 +231,10 @@ export function createEnemies(ctx: GameContext, random: () => number = Math.rand
         }
         a.meter = 1;
       }
-      if (killed) waves.killed();
+      if (killed) {
+        waves.killed();
+        if (ctx.run.roam) wandering.killed();
+      }
       ctx.events.emit('enemy:hit', struck);
     },
     debug: () => agents.filter((a) => a.active).map((a) => ({
@@ -238,12 +244,26 @@ export function createEnemies(ctx: GameContext, random: () => number = Math.rand
   };
 
   ctx.run ??= createRunState();
-  const waves = createWaves(ctx, {
+  const host: WaveHost = {
     get aliveCount() { return alive; },
     spawn,
     tune(aim, shooters, danger) { world.aim = aim; world.maxShooters = shooters; world.danger = danger; },
-  }, random);
-  if (ctx.params) ctx.beginRun = () => waves.fresh();
+  };
+  const waves = createWaves(ctx, host, random);
+  const wandering = createRoam(ctx, host, random);
+  /** Every way into a run comes through here: only free roam itself leaves the flag set. */
+  function mode(roam: boolean): void {
+    ctx.run.roam = roam;
+    world.peace = roam ? ROAM.calm : 0;
+    if (roam) world.provokedAt = -99;
+  }
+  if (ctx.params) {
+    ctx.beginRun = (roam = false) => {
+      mode(roam);
+      if (roam) wandering.start();
+      else waves.fresh();
+    };
+  }
   const directed = () => ctx.params.room !== 'test' && !ctx.params.shot;
 
   const offs = [
@@ -254,7 +274,11 @@ export function createEnemies(ctx: GameContext, random: () => number = Math.rand
     ctx.events.on('player:footstep', (e) => {
       if (e.sprinting) for (const a of agents) hear(world, a, ctx.player.position, RULES.sprintHearing, false);
     }),
-    ctx.events.on('player:respawn', () => { if (ctx.state.phase === 'dead') waves.retry(); }),
+    ctx.events.on('player:respawn', () => {
+      if (ctx.state.phase !== 'dead') return;
+      mode(false);
+      waves.retry();
+    }),
     ctx.events.on('player:death', () => { ctx.run.deaths++; }),
     ctx.events.on('state', ({ phase }) => {
       if (phase === 'playing') return;
@@ -262,6 +286,7 @@ export function createEnemies(ctx: GameContext, random: () => number = Math.rand
       for (const a of agents) endBurst(world, a);
       if (phase === 'menu') {
         api.clear();
+        mode(false);
         waves.stop();
       }
     }),
@@ -283,12 +308,14 @@ export function createEnemies(ctx: GameContext, random: () => number = Math.rand
       if (!world.nav.ready) return;
       world.clock += dt;
       let any = false;
+      const calm = atPeace(world);
       for (const a of agents) {
         if (!a.active) continue;
         any = true;
         if (a.alive) {
           if (world.clock >= a.thinkAt) {
             a.thinkAt = world.clock + THINK;
+            if (calm) relax(world, a);
             think(world, a);
             rescue(a);
           }
@@ -302,7 +329,10 @@ export function createEnemies(ctx: GameContext, random: () => number = Math.rand
       }
       // Paths and vantage points, a fixed amount of work a step, one order at a time.
       world.search.step(world);
-      if (directed()) waves.step(dt);
+      if (directed()) {
+        if (ctx.run.roam) wandering.step(dt);
+        else waves.step(dt);
+      }
       if (any) draw();
     },
     update() {

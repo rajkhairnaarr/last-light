@@ -64,7 +64,7 @@ export function createRunSystem(ctx: GameContext): System {
   const offs = pickups ? [
     ctx.events.on('wave', (e) => { if (e.status === 'start') pickups.stock(e.index); }),
     ctx.events.on('enemy:hit', (e) => {
-      if (!e.killed) return;
+      if (!e.killed || ctx.run.roam) return;
       const a = ctx.enemies.targets.find((o) => o.id === e.id);
       if (a) pickups.killed(want.copy(a.chest).setY(a.chest.y - 1.1));
     }),
