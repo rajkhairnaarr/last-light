@@ -20,7 +20,7 @@ The game is complete from start to finish, without sound (the user's choice). Me
 - Usage is limited: no endless polishing.
 
 ## Known gaps
-- Frame rate and difficulty have not been read on the phone since the robots, guns and wet decks went in.
+- Phone reading with quality picked High, after robots, guns and wet decks: 59 fps, 1% low 29, but only 1.08x sharp ("looks blurry"). Now a tier gives way before the picture goes soft, iPhones start at Medium, and the speed and lens blur are weaker. Not read again since.
 - The tip of the west headland still shows wavy bands when seen from out over the water.
 - No sound at all.
 

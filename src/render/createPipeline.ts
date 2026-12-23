@@ -89,9 +89,13 @@ void main() {
     at = clamp(vUv + bend.xy * vec2(1.0 / uAspect, 1.0) * 0.035, 0.002, 0.998);
   }
   vec3 c = texture(tSrc, at).rgb;
+  // The phone stretches this picture to its finer screen: give the edges back their bite, never past what is next to them.
+  vec3 n1 = texture(tSrc, at + vec2(uPx.x, 0.0)).rgb, n2 = texture(tSrc, at - vec2(uPx.x, 0.0)).rgb, n3 = texture(tSrc, at + vec2(0.0, uPx.y)).rgb, n4 = texture(tSrc, at - vec2(0.0, uPx.y)).rgb;
+  vec3 lo = min(c, min(min(n1, n2), min(n3, n4))), hi = max(c, max(max(n1, n2), max(n3, n4)));
+  c = clamp(c + (c - (n1 + n2 + n3 + n4) * 0.25) * 0.55, lo * 0.92, hi * 1.06);
   // Speed smears the sides and leaves the middle sharp.
   float edge = smoothstep(0.2, 0.52, abs(mid.x) + 0.35 * mid.y * mid.y);
-  vec2 smear = (mid * uLens.y * 0.048 + vec2(uLens.z * 0.024, 0.0)) * edge;
+  vec2 smear = (mid * uLens.y * 0.014 + vec2(uLens.z * 0.007, 0.0)) * edge;
   if (dot(smear, smear) > 0.000004) {
     float j = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5) - 0.5;
     for (int i = 1; i < 6; i++) c += texture(tSrc, clamp(at - smear * (float(i) + j) / 5.0, 0.002, 0.998)).rgb;

@@ -183,7 +183,7 @@ export function createShower(): { group: THREE.Group; update(ctx: GameContext, d
       const turn = Math.asin(THREE.MathUtils.clamp(last.x * ahead.z - last.z * ahead.x, -1, 1)) / Math.max(dt, 0.004);
       last.copy(ahead);
       const flying = ctx.state.phase === 'playing' && player.flying, speed = flying ? v.length() : 0;
-      lens.wet = ease(lens.wet, open * (flying ? 1 : 0.45), open ? 0.8 : 0.5);
+      lens.wet = ease(lens.wet, open * (flying ? 0.4 : 0.25), open ? 0.8 : 0.5);
       lens.rush = ease(lens.rush, THREE.MathUtils.smoothstep(speed, 7, 26), 4);
       lens.slide = ease(lens.slide, flying ? THREE.MathUtils.clamp(v.dot(right) / 24 + turn * 0.16, -1, 1) : 0, 7);
     },

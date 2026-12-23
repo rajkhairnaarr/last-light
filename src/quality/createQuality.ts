@@ -30,8 +30,8 @@ export function createQuality(ctx: Omit<GameContext, 'quality'>): { state: Quali
   const chosen = () => forced ?? (ctx.settings.values.quality === 'auto' ? autoTier : ctx.settings.values.quality);
   const scaling = forced === null && ctx.params.shot === null;
 
-  /** Auto may trade the tier for sharpness. A tier the player picked is only scaled. */
-  const mayDrop = () => scaling && ctx.settings.values.quality === 'auto';
+  /** The tier gives way before the picture goes soft, picked by the player or not: nobody picks High to get a blur. */
+  const mayDrop = () => scaling;
 
   const state: QualityState = { tier: chosen(), pixelScale: 1, auto: scaling, fps: 0, frameMs: 0, displayHz: 60, skipRender: false };
   const controller = new ScaleController();
@@ -50,6 +50,7 @@ export function createQuality(ctx: Omit<GameContext, 'quality'>): { state: Quali
 
   const announce = () => ctx.events.emit('quality', { tier: state.tier, pixelScale: state.pixelScale });
 
+  let handing = false;
   let last = 0;
   let sum = 0;
   let count = 0;
@@ -72,7 +73,7 @@ export function createQuality(ctx: Omit<GameContext, 'quality'>): { state: Quali
     runsWhenPaused: true,
     init() {
       document.addEventListener('visibilitychange', interrupt);
-      unsubscribe = ctx.settings.onChange((key) => { if (key === 'quality') retier(); });
+      unsubscribe = ctx.settings.onChange((key) => { if (key === 'quality' && !handing) retier(); });
     },
     update() {
       const now = performance.now();
@@ -100,8 +101,11 @@ export function createQuality(ctx: Omit<GameContext, 'quality'>): { state: Quali
         if (apply()) announce();
       } else if (verdict === 'drop-tier') {
         const lower = LOWER[state.tier];
-        // A tier the player picked is theirs to keep.
-        if (lower && ctx.settings.values.quality === 'auto') { autoTier = lower; retier(true); }
+        if (!lower) return;
+        autoTier = lower;
+        // A picked tier the device cannot hold sharp goes back to Auto, so the menu tells the truth and the next visit starts right.
+        if (ctx.settings.values.quality !== 'auto') { handing = true; ctx.settings.set('quality', 'auto'); handing = false; }
+        retier(true);
       }
     },
     // Engine hands the new pixelScale to the pipeline right after this.

@@ -136,7 +136,7 @@ describe('tiers', () => {
     expect(pickTier({ renderer: 'Mali-G52', cores: 8, memory: 4 })).toBe('low');
     expect(pickTier({ renderer: 'Adreno (TM) 750', cores: 8, memory: 8 })).toBe('high');
     expect(pickTier({ renderer: 'Adreno (TM) 619', cores: 8, memory: 6, touch: true })).toBe('medium');
-    expect(pickTier({ renderer: 'Apple GPU', cores: 6, dpr: 3, screen: 390, touch: true })).toBe('high');
+    expect(pickTier({ renderer: 'Apple GPU', cores: 6, dpr: 3, screen: 390, touch: true })).toBe('medium');
     expect(pickTier({ renderer: 'Apple GPU', cores: 6, dpr: 2, screen: 375, touch: true })).toBe('medium');
   });
 
@@ -163,7 +163,7 @@ describe('frame stats', () => {
 
 describe('review regressions: tiers and controller', () => {
   it('does not drop an iPhone to low because WebKit reports 4 cores', () => {
-    expect(pickTier({ renderer: 'Apple GPU', cores: 4, dpr: 3, screen: 390, touch: true })).toBe('high');
+    expect(pickTier({ renderer: 'Apple GPU', cores: 4, dpr: 3, screen: 390, touch: true })).toBe('medium');
     expect(pickTier({ renderer: 'Apple GPU', cores: 4, dpr: 2, screen: 375, touch: true })).toBe('medium');
   });
 

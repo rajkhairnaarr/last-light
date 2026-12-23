@@ -1,7 +1,7 @@
 import type { QualityTier } from '../core/types';
 
 /** Backing-store pixel cap per tier. */
-export const PIXEL_CAP: Record<QualityTier, number> = { low: 0.6e6, medium: 1.1e6, high: 1.8e6 };
+export const PIXEL_CAP: Record<QualityTier, number> = { low: 0.6e6, medium: 1.5e6, high: 1.8e6 };
 /** Never fewer backing pixels per CSS pixel than this. */
 export const FLOOR_SCALE = 0.6;
 /**
@@ -30,8 +30,8 @@ export function pickTier(s: Signals): QualityTier {
   if (WEAK.test(gpu)) return 'low';
   // Apple comes before the core count: WebKit reports 4 cores on 6-core iPhones.
   if (/apple m\d/i.test(gpu)) return 'high';
-  // iOS reports only "Apple GPU": judge by the screen. 3x phones of 390 pt and up are recent.
-  if (/apple/i.test(gpu)) return (s.dpr ?? 2) >= 3 && (s.screen ?? 390) >= 390 ? 'high' : 'medium';
+  // iOS reports only "Apple GPU". Measured twice on a recent iPhone: High holds 60 only at about 1.05, which is a blur.
+  if (/apple/i.test(gpu)) return 'medium';
   if ((s.memory ?? 8) <= 3 || (s.cores ?? 8) <= 4) return 'low';
   if (STRONG.test(gpu)) return 'high';
   if (!s.touch && (s.cores ?? 0) >= 8 && (s.memory ?? 8) >= 8) return 'high';

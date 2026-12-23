@@ -18,7 +18,7 @@ function setup() {
   const quality = createQuality({
     renderer: { getContext: () => gl }, events,
     params: { quality: null, shot: null },
-    settings: { values, onChange: (fn: (key: string) => void) => { onSetting = fn; return () => {}; } },
+    settings: { values, set: (key: 'quality', value: string) => { values[key] = value; onSetting(key); }, onChange: (fn: (key: string) => void) => { onSetting = fn; return () => {}; } },
     state: { paused: false, phase: 'playing' },
   } as never);
   const seen: { tier: string; pixelScale: number }[] = [];
@@ -26,7 +26,7 @@ function setup() {
   quality.system.init!();
   const frame = (ms: number) => { now += ms; quality.system.update!(0); };
   const pick = (tier: string) => { values.quality = tier; onSetting('quality'); };
-  return { quality, seen, frame, pick };
+  return { quality, seen, frame, pick, values };
 }
 
 describe('quality system', () => {
@@ -50,7 +50,23 @@ describe('quality system', () => {
     const { quality, frame, pick } = setup();
     for (let i = 0; i < 200; i++) frame(40 * quality.state.pixelScale ** 2);
     pick('medium');
-    expect(quality.state.pixelScale).toBeCloseTo(Math.sqrt(1.1e6 / (844 * 390)), 3);
+    expect(quality.state.pixelScale).toBeCloseTo(Math.sqrt(1.5e6 / (844 * 390)), 3);
+  });
+
+  it('gives up a picked High that cannot stay sharp, and says so in the setting', () => {
+    const { quality, frame, pick, values } = setup();
+    pick('high');
+    let softest = 9, seconds = 0;
+    for (let i = 0; i < 6000; i++) {
+      const s = quality.state.pixelScale, ms = Math.max(16.7, (quality.state.tier === 'high' ? 15 : 5) * s * s);
+      if (quality.state.tier === 'high') seconds += ms / 1000;
+      softest = Math.min(softest, s);
+      frame(ms);
+    }
+    expect(softest).toBeGreaterThanOrEqual(1.59);
+    expect(quality.state.tier).toBe('medium');
+    expect(values.quality).toBe('auto');
+    expect(seconds).toBeLessThan(20);
   });
 
   it('passes a run of very long frames to the controller', () => {
