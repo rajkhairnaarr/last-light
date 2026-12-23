@@ -17,6 +17,8 @@ export const PACE = {
   patience: 2.5, openDistance: 20,
   /** Between two arrivals. */
   gap: 0.9,
+  /** This long without a shot exchanged, this few left: they come for the player, and are told again every so often. */
+  quiet: 25, stragglers: 2, again: 5,
 } as const;
 
 export const createRunState = (): RunState => ({ stage: 'idle', wave: 0, waves: WAVES.length, left: 0, kills: 0, deaths: 0, time: 0, title: '', line: '', noteId: 0, area: new THREE.Vector3() });
@@ -25,9 +27,14 @@ export const createRunState = (): RunState => ({ stage: 'idle', wave: 0, waves: 
 export function createWaves(ctx: GameContext, host: WaveHost, random: () => number) {
   const run = ctx.run;
   const eye = new THREE.Vector3(), probe = new THREE.Vector3();
-  let timer = 0, sent = 0, waiting = 0, nextAt = 0, clock = 0, opened = 0;
+  let timer = 0, sent = 0, waiting = 0, nextAt = 0, clock = 0, opened = 0, quietFrom = 0;
   const recent: { p: THREE.Vector3; t: number }[] = [];
   const event = { index: 0, status: 'start' as 'start' | 'clear' };
+  // A shot exchanged: a robot hit, a robot firing, or the player hurt. The player's misses do not count.
+  const exchanged = () => { quietFrom = clock; };
+  ctx.events.on('enemy:hit', exchanged);
+  ctx.events.on('player:damage', exchanged);
+  ctx.events.on('weapon:fire', (e) => { if (!e.byPlayer) exchanged(); });
 
   function say(title: string, line: string): void {
     run.title = title;
@@ -101,6 +108,7 @@ export function createWaves(ctx: GameContext, host: WaveHost, random: () => numb
     run.stage = 'fight';
     run.left = def.total;
     sent = waiting = nextAt = 0;
+    quietFrom = clock;
     host.tune(def.aim, def.shooters, def.danger);
     say(`Wave ${run.wave + 1}`, def.line);
     event.index = run.wave;
@@ -122,7 +130,7 @@ export function createWaves(ctx: GameContext, host: WaveHost, random: () => numb
   function begin(wait: number): void {
     const from = Math.max(0, ctx.save?.data.checkpoint ?? 0);
     timer = wait;
-    sent = waiting = nextAt = clock = opened = 0;
+    sent = waiting = nextAt = clock = opened = quietFrom = 0;
     recent.length = 0;
     if (from >= WAVES.length) {
       run.wave = WAVES.length - 1;
@@ -166,6 +174,11 @@ export function createWaves(ctx: GameContext, host: WaveHost, random: () => numb
         // The first ones are on patrol, to be surprised. The rest know where the noise is.
         const all = arrive(def.areas, def.total, def.active, sent >= def.active, def.health, def.heavyEvery);
         run.left = def.total - sent + host.aliveCount;
+        // The last ones must not be able to hold a wave up by hiding.
+        if (all && host.aliveCount > 0 && host.aliveCount <= PACE.stragglers && clock - quietFrom >= PACE.quiet) {
+          ctx.enemies.hunt?.();
+          quietFrom = clock - PACE.quiet + PACE.again;
+        }
         if (!all || host.aliveCount > 0) return;
         event.index = run.wave;
         event.status = 'clear';
