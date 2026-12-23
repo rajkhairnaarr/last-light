@@ -741,9 +741,9 @@ describe('a flying player', () => {
       const rise = out.muzzle.y - out.neck.y;
       expect(rise).toBeGreaterThan(Math.sin(pitch) * 0.7 - 0.1);
       expect(out.head.y).toBeGreaterThan(out.chest.y + 0.2);
-      // Arm segments are instances 4..7 of the limbs: none may stretch much past its length.
+      // Arm segments are instances 7..10 of the limbs: none may stretch much past its length.
       const limbs = bodies.group.children[0] as THREE.InstancedMesh, m = new THREE.Matrix4(), s = V(0, 0, 0);
-      for (let i = 4; i < 8; i++) {
+      for (let i = 7; i < 11; i++) {
         limbs.getMatrixAt(i, m);
         s.setFromMatrixScale(m);
         expect(s.y, `arm ${i} at ${pitch}`).toBeLessThan(0.36);
