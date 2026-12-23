@@ -2,7 +2,7 @@ import type { SaveData, SaveStore } from '../core/types';
 import type { StorageSource } from './settingsStore';
 
 export const EMPTY_SAVE: Readonly<SaveData> = {
-  version: 1, checkpoint: -1, runTime: 0, bestTime: null, totalKills: 0, completions: 0,
+  version: 1, checkpoint: -1, runTime: 0, runKills: 0, bestTime: null, totalKills: 0, completions: 0,
 };
 export const SAVE_KEY = 'last-light:save:v1';
 /** Far above the five waves: only there to reject nonsense. */
@@ -21,6 +21,7 @@ export function sanitizeSave(raw: unknown): SaveData {
     version: 1,
     checkpoint: Math.round(number(r.checkpoint, -1, -1, MAX_CHECKPOINT)),
     runTime: number(r.runTime, 0, 0),
+    runKills: Math.round(number(r.runKills, 0, 0)),
     bestTime: typeof r.bestTime === 'number' && Number.isFinite(r.bestTime) && r.bestTime > 0 ? r.bestTime : null,
     totalKills: Math.round(number(r.totalKills, 0, 0)),
     completions: Math.round(number(r.completions, 0, 0)),
@@ -40,6 +41,6 @@ export function createSaveStore(storage: StorageSource = () => globalThis.localS
   return {
     get data() { return data; },
     update(patch) { commit(sanitizeSave({ ...data, ...patch, version: 1 })); },
-    clearRun() { commit({ ...data, checkpoint: -1, runTime: 0 }); },
+    clearRun() { commit({ ...data, checkpoint: -1, runTime: 0, runKills: 0 }); },
   };
 }

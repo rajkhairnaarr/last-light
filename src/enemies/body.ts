@@ -30,6 +30,8 @@ export interface BodyPose {
   readonly fall: THREE.Vector3;
   /** 1 solid .. 0 gone. */
   fade: number;
+  /** 1 for an armoured unit. */
+  heavy: number;
 }
 
 export interface BodyPoints {
@@ -43,7 +45,7 @@ export interface BodyPoints {
 
 export const createBodyPose = (): BodyPose => ({
   position: new THREE.Vector3(), yaw: 0, feet: [new THREE.Vector3(), new THREE.Vector3()],
-  crouch: 0, aim: 0, aimPitch: 0, run: 0, flinch: 0, stagger: 0, recoil: 0, dead: -1, fall: new THREE.Vector3(0, 0, 1), fade: 1,
+  crouch: 0, aim: 0, aimPitch: 0, run: 0, flinch: 0, stagger: 0, recoil: 0, dead: -1, fall: new THREE.Vector3(0, 0, 1), fade: 1, heavy: 0,
 });
 export const createBodyPoints = (): BodyPoints => ({
   hips: new THREE.Vector3(), knees: new THREE.Vector3(), chest: new THREE.Vector3(),

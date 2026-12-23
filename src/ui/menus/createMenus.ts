@@ -9,7 +9,7 @@ import { createTitleCamera } from './titleCamera';
 import { button, el } from './widgets';
 import './menus.css';
 
-type Screen = 'none' | 'title' | 'pause' | 'settings' | 'editor' | 'credits';
+type Screen = 'none' | 'title' | 'pause' | 'settings' | 'editor' | 'credits' | 'won';
 
 export function createMenus(ctx: GameContext): { system: System; open(): void } {
   const root = el('div', 'menu-root');
@@ -20,7 +20,7 @@ export function createMenus(ctx: GameContext): { system: System; open(): void } 
 
   let screen: Screen = 'none';
   /** Which menu the player is in: decides where Back leads. */
-  let family: 'title' | 'pause' | null = null;
+  let family: 'title' | 'pause' | 'won' | null = null;
   let keyboard = false;
 
   /* ---------- title ---------- */
@@ -68,6 +68,33 @@ export function createMenus(ctx: GameContext): { system: System; open(): void } 
   }));
   pausePanel.append(el('h2', '', 'Paused'), resume, restart, pauseSettings, quit);
   pause.append(pausePanel);
+
+  /* ---------- won ---------- */
+  const won = el('div', 'menu-screen menu-won');
+  const wonPanel = el('div', 'menu-panel');
+  wonPanel.setAttribute('role', 'dialog');
+  wonPanel.setAttribute('aria-label', 'You made it out');
+  const results = el('dl', 'menu-results');
+  const again = button('Play again', () => start(false), 'primary');
+  const toMenu = button('Main menu', () => {
+    placeRun(ctx, false);
+    ctx.state.setPhase('menu');
+    fadeIn();
+  });
+  const wonChoices = el('div', 'menu-choices');
+  wonChoices.append(toMenu, again);
+  wonPanel.append(el('h2', '', 'You made it out'), el('p', 'menu-won-line', 'The last light is still burning.'), results, wonChoices);
+  won.append(wonPanel);
+  const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+  function showResults(): void {
+    const { run, save } = ctx, best = save.data.bestTime ?? run.time;
+    results.replaceChildren();
+    for (const [name, value] of [['Time', clock(run.time)], ['Best', best >= run.time ? `${clock(run.time)} new` : clock(best)], ['Robots', String(run.kills)], ['Deaths', String(run.deaths)]]) {
+      const row = el('div');
+      row.append(el('dt', '', name), el('dd', '', value));
+      results.append(row);
+    }
+  }
 
   /* ---------- credits ---------- */
   const creditsScreen = el('div', 'menu-screen menu-credits');
@@ -118,7 +145,7 @@ export function createMenus(ctx: GameContext): { system: System; open(): void } 
   confirm.append(confirmPanel);
 
   const screens: Record<Exclude<Screen, 'none'>, HTMLElement> = {
-    title, pause, settings: settings.el, editor: editor.el, credits: creditsScreen,
+    title, pause, won, settings: settings.el, editor: editor.el, credits: creditsScreen,
   };
   for (const node of [...Object.values(screens), confirm]) {
     node.hidden = true;
@@ -145,6 +172,7 @@ export function createMenus(ctx: GameContext): { system: System; open(): void } 
   function primary(of: Screen): HTMLElement | null {
     if (of === 'title') return resumeRun.hidden ? play : resumeRun;
     if (of === 'pause') return resume;
+    if (of === 'won') return again;
     if (of === 'settings') return settings.focus;
     if (of === 'editor') return editor.focus;
     return of === 'credits' ? creditsBack : null;
@@ -169,6 +197,7 @@ export function createMenus(ctx: GameContext): { system: System; open(): void } 
       resumeRun.hidden = !saved;
       play.classList.toggle('primary', !saved);
     }
+    if (next === 'won') showResults();
     if (next === 'settings') {
       settings.sync();
       if (from !== 'editor') settings.top();
@@ -231,13 +260,15 @@ export function createMenus(ctx: GameContext): { system: System; open(): void } 
 
   function sync(): void {
     if (ctx.params.shot !== null) return;
-    const want = ctx.state.phase === 'menu' ? 'title' : ctx.state.paused ? 'pause' : null;
+    const want = ctx.state.phase === 'menu' ? 'title' : ctx.state.paused ? 'pause' : ctx.state.phase === 'won' ? 'won' : null;
     if (want === family) return;
     family = want;
     if (want === 'title') camera.start();
     else camera.stop();
     show(want ?? 'none');
   }
+  /** Nothing to steer in the closing scene. */
+  const scene = () => root.parentElement?.classList.toggle('closing', ctx.state.phase === 'extraction');
 
   /* ---------- input guards ---------- */
   const offs: (() => void)[] = [];
@@ -279,7 +310,7 @@ export function createMenus(ctx: GameContext): { system: System; open(): void } 
       if (!e.repeat) back();
       return;
     }
-    if ((screen === 'title' || screen === 'pause') && (e.code === 'ArrowDown' || e.code === 'ArrowUp')) {
+    if ((screen === 'title' || screen === 'pause' || screen === 'won') && (e.code === 'ArrowDown' || e.code === 'ArrowUp')) {
       const list = [...(confirm.hidden ? screens[screen] : confirm).querySelectorAll<HTMLElement>('button:not([hidden])')];
       const i = list.indexOf(document.activeElement as HTMLElement);
       const step = e.code === 'ArrowDown' ? 1 : -1;
@@ -300,6 +331,7 @@ export function createMenus(ctx: GameContext): { system: System; open(): void } 
       ctx.ui.appendChild(root);
       offs.push(
         ctx.events.on('state', sync),
+        ctx.events.on('state', scene),
         ctx.events.on('quality', () => { if (screen === 'settings') settings.sync(); }),
         ctx.settings.onChange((key) => {
           // The player only moves the camera while playing: show a new field of view straight away.

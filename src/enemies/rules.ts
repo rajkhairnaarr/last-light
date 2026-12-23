@@ -22,6 +22,8 @@ export const RULES = {
   sightRange: 40,
   /** Above this height the player is left in peace. */
   skyTruce: 21,
+  /** Unless they fired within this many seconds. */
+  grudge: 6,
   alertRange: 55,
   sightHalfAngle: (60 * Math.PI) / 180,
   alertHalfAngle: (105 * Math.PI) / 180,

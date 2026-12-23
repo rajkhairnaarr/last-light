@@ -80,3 +80,27 @@
 .peaceful .hud-cross, .peaceful .hud-gun { opacity: 0 !important; }
 .peaceful .ctl-btn, .peaceful .ctl-stick { opacity: 0.14; }
 .peaceful .ctl-jump, .peaceful .ctl-crouch, .peaceful .ctl-stick { opacity: 0.32; }
+
+/* The run: wave line, messages, marker. */
+.hud-wave { position: absolute; left: calc(var(--sal, 0px) + 18px); top: calc(var(--sat, 0px) + 12px); padding: 4px 11px; border-radius: 9px; background: rgba(11, 18, 20, 0.5); font-size: 12px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; white-space: pre; }
+.hud-marker { position: absolute; left: 0; top: 0; width: 0; height: 0; will-change: transform; }
+.hud-marker b { position: absolute; left: -6px; top: -6px; width: 12px; height: 12px; border: 2px solid #cfe6f2; rotate: 45deg; box-shadow: 0 0 0 1px var(--hud-shadow), inset 0 0 0 1px var(--hud-shadow); }
+.hud-marker span { position: absolute; top: 12px; left: -30px; width: 60px; text-align: center; font-size: 11px; font-weight: 600; color: #cfe6f2; }
+.hud-marker i { display: none; position: absolute; left: -9px; top: -27px; width: 18px; height: 54px; }
+.hud-marker i::before { content: ''; position: absolute; left: 3px; top: 0; border: 6px solid transparent; border-bottom: 9px solid #cfe6f2; border-top: 0; }
+.hud-marker.off i { display: block; }
+.hud-marker.boat b { border-color: #ff8a3c; background: rgba(255, 110, 40, 0.35); }
+.hud-marker.boat span { color: #ffb070; }
+.hud-marker.boat i::before { border-bottom-color: #ff8a3c; }
+.hud-got { position: absolute; left: 50%; bottom: calc(var(--sab, 0px) + 34px); translate: -50% 0; font-size: 13px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0; transition: opacity 0.25s; color: #ffb54a; }
+.hud-got.on { opacity: 1; }
+.hud-got.health { color: #ff8a54; }
+.hud-note {
+  position: fixed; left: 50%; top: 17%; translate: -50% 0; width: min(80vw, 560px); text-align: center; pointer-events: none;
+  color: #ead9b4; text-shadow: 0 0 3px rgba(8, 12, 14, 0.9), 0 1px 12px rgba(8, 12, 14, 0.8); opacity: 0; transition: opacity 0.5s;
+  font: 500 15px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+.hud-note[hidden], .hud-note h2[hidden] { display: none; }
+.hud-note.on { opacity: 1; }
+.hud-note h2 { margin: 0 0 4px; font-size: 26px; font-weight: 600; letter-spacing: 0.22em; text-indent: 0.22em; text-transform: uppercase; color: #fff0d2; }
+.hud-note p { margin: 0; letter-spacing: 0.03em; }

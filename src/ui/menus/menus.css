@@ -231,3 +231,13 @@
 
 /* The frame-rate line stays out of the way of every menu. */
 #ui[data-screen] .ll-perf { visibility: hidden; }
+
+/* After the boat has left. */
+#ui[data-screen="won"] .ctl-root, #ui.closing .ctl-root { visibility: hidden; }
+.menu-won { align-items: center; justify-content: center; }
+.menu-won .menu-panel { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 20px 30px; }
+.menu-won-line { color: var(--ink-soft); }
+.menu-results { display: flex; gap: 26px; margin: 2px 0 6px; }
+.menu-results div { text-align: center; }
+.menu-results dt { font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--ink-soft); }
+.menu-results dd { margin: 0; font-size: 21px; font-weight: 600; font-variant-numeric: tabular-nums; color: #ead9b4; }

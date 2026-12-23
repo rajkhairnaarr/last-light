@@ -135,7 +135,7 @@ export interface EnemiesApi extends TargetProvider {
    * Returns the enemy id, or -1 when the maximum of active enemies is reached. Also -1 until the
    * walkable graph is built (a second or so from the start): nothing is queued, ask again.
    */
-  spawn(at: SpawnPoint, options?: { route?: PatrolRoute; alerted?: boolean }): number;
+  spawn(at: SpawnPoint, options?: { route?: PatrolRoute; alerted?: boolean; health?: number; heavy?: boolean }): number;
   clear(): void;
 }
 
@@ -160,6 +160,8 @@ export interface SaveData {
   /** Highest checkpoint reached in the unfinished run, or -1. */
   checkpoint: number;
   runTime: number;
+  /** Robots destroyed in the unfinished run. */
+  runKills: number;
   bestTime: number | null;
   totalKills: number;
   completions: number;
@@ -169,6 +171,27 @@ export interface SaveStore {
   update(patch: Partial<Omit<SaveData, 'version'>>): void;
   /** Forgets the unfinished run, keeps records. */
   clearRun(): void;
+}
+
+/* ---------- the run ---------- */
+/** idle: menu and test rooms. ready: before a wave. clear: after one. escape: to the boat. */
+export type RunStage = 'idle' | 'ready' | 'fight' | 'clear' | 'escape';
+export interface RunState {
+  stage: RunStage;
+  /** Counted from 0. */
+  wave: number;
+  readonly waves: number;
+  /** Robots still to destroy in this wave. */
+  left: number;
+  kills: number;
+  deaths: number;
+  time: number;
+  /** The message to show. `noteId` goes up with every new one. */
+  title: string;
+  line: string;
+  noteId: number;
+  /** Where the fight or the boat is. */
+  readonly area: THREE.Vector3;
 }
 
 /* ---------- level ---------- */
@@ -217,6 +240,8 @@ export interface LevelData {
   /** How far out the player may fly. A headwind slows them over the last metres; solid cliffs stop them sooner. */
   airspace?: { minX: number; maxX: number; minZ: number; maxZ: number };
   heroViews: HeroView[];
+  /** The way out, for the closing scene. `move(null)` puts it back at its mooring. */
+  boat?: { move(at: { x: number; z: number; yaw: number } | null): void };
   /** Water, mist, flags. Called every frame. `time` in seconds. */
   update?(time: number, dt: number): void;
   dispose?(): void;
@@ -370,6 +395,9 @@ export interface GameContext {
   readonly targets: TargetProvider[];
   weapons: WeaponsApi;
   enemies: EnemiesApi;
+  run: RunState;
+  /** Starts the waves over, from the saved checkpoint if there is one. */
+  beginRun?(): void;
   save: SaveStore;
   quality: QualityState;
   assets: AssetStore;

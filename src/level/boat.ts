@@ -16,7 +16,8 @@ const bob = (x: number, y: number, z: number): Sway => {
   return [-(y - 0.2) * roll * s, 0.05 + side * roll + along * 0.008, -(y - 0.2) * roll * c, 1.1];
 };
 
-export function buildBoat(sway: Geo, halos: Halo[], col: Colliders): void {
+/** `own` and `lights` leave with the boat; `sway` and `halos` stay behind. */
+export function buildBoat(own: Geo, lights: Halo[], sway: Geo, halos: Halo[], col: Colliders): void {
   const b = new Geo();
   const sheer = (x: number) => 1.0 + 0.04 * Math.max(0, x + 0.5) ** 2 + 0.02 * Math.max(0, -x - 1.5) ** 2;
   const st = [-4, -3.2, -2.2, -1.1, 0, 1.1, 2.1, 2.9, 3.6, 4.1, 4.4], w = [1.22, 1.38, 1.47, 1.5, 1.5, 1.44, 1.24, 0.96, 0.6, 0.28, 0.04];
@@ -68,8 +69,8 @@ export function buildBoat(sway: Geo, halos: Halo[], col: Colliders): void {
   b.cyl(-1.62, 2.2, 0.5, 0.05, 0.16, LAMP, 6); b.bar([-1.62, 2.36, 0.5], [-1.62, 2.5, 0.5], 0.01, IRON, 3);
 
   const place = (g: Geo): THREE.BufferGeometry => { const m = g.merged()!; m.rotateY(BOAT.yaw); m.translate(BOAT.x, 0.1, BOAT.z); return m; };
-  sway.raw(swaying(place(b), bob));
-  const glow = (x: number, y: number, z: number, size: number, color: [number, number, number], pulse = 0) => { const p = toWorld(x, y, z); halos.push({ x: p.x, y: p.y, z: p.z, size, color, sway: bob(p.x, p.y, p.z), pulse }); };
+  own.raw(swaying(place(b), bob));
+  const glow = (x: number, y: number, z: number, size: number, color: [number, number, number], pulse = 0) => { const p = toWorld(x, y, z); lights.push({ x: p.x, y: p.y, z: p.z, size, color, sway: bob(p.x, p.y, p.z), pulse }); };
   glow(-0.75, 4.55, 0, 1.5, [3.4, 0.85, 0.14], 1); glow(-1.62, 2.28, 0.5, 1.3, [1.4, 0.7, 0.26]); glow(-0.35, 1.85, 0, 3.2, [0.24, 0.11, 0.04]);
   col.box(BOAT.x, -0.5, BOAT.z, 8.2, 1.06, 2.8, 'wood', BOAT.yaw); const h = toWorld(-0.35, 0, 0); col.box(h.x, 0.5, h.z, 2.2, 2.15, 1.76, 'wood', BOAT.yaw);
 

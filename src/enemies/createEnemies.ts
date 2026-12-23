@@ -9,8 +9,8 @@ import { goTo, halt, moveAgent, plantFeet } from './move';
 import { Nav } from './nav';
 import { RULES, Tokens, rayCapsule, raySphere } from './rules';
 import { alertGroup, hear } from './senses';
-import { endBurst, seenByPlayer, updateBurst } from './shooting';
-import { createTempDirector } from './tempDirector';
+import { endBurst, updateBurst } from './shooting';
+import { createRunState, createWaves } from '../game/waves';
 
 const FADE_AT = 6, FADE_TIME = 1.2;
 /** Milliseconds a frame may spend building the walkable graph. */
@@ -25,7 +25,7 @@ export function createEnemies(ctx: GameContext, random: () => number = Math.rand
   let navigation: Nav | null = null;
   const agents: Agent[] = Array.from({ length: RULES.maxActive }, (_, i) => createAgent(i));
   const world: World = {
-    ctx, agents, shooters: new Tokens(RULES.maxShooters), flankers: new Tokens(1), clock: 0, highHitAt: 0, random,
+    ctx, agents, shooters: new Tokens(3), flankers: new Tokens(1), clock: 0, highHitAt: 0, provokedAt: -99, aim: 1, danger: 1, maxShooters: RULES.maxShooters, random,
     search: new Searcher({ flankCost, worthIt, arrived }),
     get nav() { return (navigation ??= new Nav(ctx.level)); },
   };
@@ -51,7 +51,7 @@ export function createEnemies(ctx: GameContext, random: () => number = Math.rand
    * being built (see navReady; a second or so from the start): nothing is queued, ask again.
    * Building it on the spot would freeze the game.
    */
-  function spawn(at: SpawnPoint, options?: { route?: PatrolRoute; alerted?: boolean }): number {
+  function spawn(at: SpawnPoint, options?: { route?: PatrolRoute; alerted?: boolean; health?: number; heavy?: boolean }): number {
     if (alive >= RULES.maxActive) return -1;
     const nav = world.nav;
     if (!nav.ready) {
@@ -73,7 +73,8 @@ export function createEnemies(ctx: GameContext, random: () => number = Math.rand
     a.id = nextId++;
     (a.view as { id: number }).id = a.id;
     a.active = a.alive = a.view.alive = true;
-    a.health = RULES.health;
+    a.health = a.fullHealth = options?.health ?? RULES.health;
+    pose.heavy = options?.heavy ? 1 : 0;
     halt(a);
     plantFeet(a);
     a.route = options?.route ?? null;
@@ -194,9 +195,9 @@ export function createEnemies(ctx: GameContext, random: () => number = Math.rand
       struck.point.copy(point);
       if (killed) die(a, dir);
       else {
-        const heavy = headshot || amount >= 40;
+        const heavy = !a.pose.heavy && (headshot || amount >= 40);
         a.pose.flinch = 1;
-        a.staggerUntil = Math.max(a.staggerUntil, world.clock + (heavy ? 0.7 : 0.12));
+        a.staggerUntil = Math.max(a.staggerUntil, world.clock + (heavy ? 0.7 : a.pose.heavy ? 0.04 : 0.12));
         a.nextShot = Math.max(a.nextShot, world.clock + 0.35);
         if (heavy) endBurst(world, a);
         // The shot says which way it came from, not where the shooter is.
@@ -207,12 +208,13 @@ export function createEnemies(ctx: GameContext, random: () => number = Math.rand
           a.noise = 2;
         }
         a.meter = 1;
-        if (a.health < 50 && !a.fled) {
+        if (a.health < a.fullHealth / 2 && !a.fled) {
           // Hurt badly: get out of the open, once.
           a.fled = true;
           takeCover(world, a, 'reposition');
         }
       }
+      if (killed) waves.killed();
       ctx.events.emit('enemy:hit', struck);
     },
     debug: () => agents.filter((a) => a.active).map((a) => ({
@@ -221,38 +223,32 @@ export function createEnemies(ctx: GameContext, random: () => number = Math.rand
     })),
   };
 
-  const director = createTempDirector(ctx, {
+  ctx.run ??= createRunState();
+  const waves = createWaves(ctx, {
     get aliveCount() { return alive; },
     spawn,
-    retireFar(distance, wanted) {
-      let n = 0;
-      for (const a of agents) {
-        if (n >= wanted) break;
-        if (!a.alive || (a.state !== 'patrol' && a.state !== 'return')) continue;
-        if (a.pose.position.distanceTo(ctx.player.position) < distance || seenByPlayer(world, a.points.chest)) continue;
-        remove(a);
-        n++;
-      }
-      return n;
-    },
+    tune(aim, shooters, danger) { world.aim = aim; world.maxShooters = shooters; world.danger = danger; },
   }, random);
+  if (ctx.params) ctx.beginRun = () => waves.fresh();
   const directed = () => ctx.params.room !== 'test' && !ctx.params.shot;
 
   const offs = [
     ctx.events.on('weapon:fire', (e) => {
+      if (e.byPlayer) world.provokedAt = world.clock;
       if (e.byPlayer) for (const a of agents) hear(world, a, e.origin, RULES.gunshotHearing, true);
     }),
     ctx.events.on('player:footstep', (e) => {
       if (e.sprinting) for (const a of agents) hear(world, a, ctx.player.position, RULES.sprintHearing, false);
     }),
-    ctx.events.on('player:respawn', () => director.reset()),
+    ctx.events.on('player:respawn', () => { if (ctx.state.phase === 'dead') waves.retry(); }),
+    ctx.events.on('player:death', () => { ctx.run.deaths++; }),
     ctx.events.on('state', ({ phase }) => {
       if (phase === 'playing') return;
       // Nothing keeps firing outside play.
       for (const a of agents) endBurst(world, a);
       if (phase === 'menu') {
         api.clear();
-        director.reset();
+        waves.stop();
       }
     }),
   ];
@@ -291,7 +287,7 @@ export function createEnemies(ctx: GameContext, random: () => number = Math.rand
       }
       // Paths and vantage points, a fixed amount of work a step, one order at a time.
       world.search.step(world);
-      if (directed()) director.step(dt);
+      if (directed()) waves.step(dt);
       if (any) draw();
     },
     update() {
@@ -305,5 +301,5 @@ export function createEnemies(ctx: GameContext, random: () => number = Math.rand
       bodies.dispose();
     },
   };
-  return { api, system, world, director };
+  return { api, system, world, waves };
 }

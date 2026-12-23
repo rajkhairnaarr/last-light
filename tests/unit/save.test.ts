@@ -20,7 +20,7 @@ describe('save store', () => {
   });
   it('clamps nonsense and reads versionless data', () => {
     expect(sanitizeSave({ checkpoint: 1e9, runTime: -5, bestTime: -1, totalKills: 'a', completions: 2.6 }))
-      .toEqual({ version: 1, checkpoint: 99, runTime: 0, bestTime: null, totalKills: 0, completions: 3 });
+      .toEqual({ version: 1, checkpoint: 99, runTime: 0, runKills: 0, bestTime: null, totalKills: 0, completions: 3 });
     expect(sanitizeSave({ checkpoint: 3 }).checkpoint).toBe(3);
     expect(sanitizeSave({ version: 7, checkpoint: 3 })).toEqual(EMPTY_SAVE);
   });

@@ -1,0 +1,7 @@
+# F2: robots that are never blind and never stuck. Port 4192
+Owns: `src/enemies/**` except `body.ts`, `tests/unit/enemies.test.ts`, `tools/visual/enemies-e2e.mjs`.
+1. Two known failing tests in enemies.test.ts: "containers and roofs: nobody stuck, nobody blind" (bridge roof: 0 shots at a player standing up there, a safe spot) and "hovering 20 m up in each area" (bridge: robots run on the spot). Fix the behaviour, do not weaken the tests. Robots below must find an angle on someone on the bridge roof, by backing away onto the open deck if needed.
+2. Robots are soulless machines, not soldiers (BRIEF amendment 5): less hiding, more steady advance. Keep every fairness rule (warning before firing off-screen, first burst wide, reaction time, at most maxShooters). Armoured ones (`pose.heavy === 1`) do not take cover: they walk at the player at a steady pace, stop to fire, never run. Ordinary ones may use cover but leave it to advance sooner. No robot flees.
+3. `EnemiesApi.hunt()` (add to createEnemies.ts api and as optional `hunt?(): void` to EnemiesApi in src/core/types.ts, that one line only): every living robot learns where the player is and comes. F1 will call it when a wave drags on.
+4. A robot that has been off the graph or stuck for 10 s, unseen, is moved to the nearest good spawn point rather than left to stall the wave.
+5. No allocation per step in hot paths. The whole enemies test file passes.

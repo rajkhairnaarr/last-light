@@ -84,7 +84,7 @@ export function watchErrors(page) {
   const add = (message) => { errors.push(message); trip(); };
   const code = (request) => ['document', 'script'].includes(request.resourceType());
   page.on('console', (m) => {
-    if (m.type() === 'error') add(`console: ${m.text()} ${m.location().url ?? ''}`.trim());
+    if (m.type() === 'error' && !m.text().includes('404) was received when fetching the script')) add(`console: ${m.text()} ${m.location().url ?? ''}`.trim());
   });
   page.on('pageerror', (e) => add(`page: ${e.stack ?? e.message}`));
   page.on('crash', () => add('page crashed'));

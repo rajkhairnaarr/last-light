@@ -11,7 +11,7 @@ import { bakeShoreMap } from '../render/shoreMap';
 import { createSky } from '../render/sky';
 import { createWater, createWaterMaterial } from '../render/water';
 import { disposeVariants, startVariants, tiered } from '../render/variants';
-import { BEACON, buildBoat } from './boat';
+import { BEACON, BOAT, buildBoat } from './boat';
 import { EAST_FOOT, buildCliff, cliffSpecs, cullCliff } from './canyon';
 import { DOCK_Y, HUT_LIGHT, buildDock } from './dock';
 import { dress } from './dress';
@@ -52,12 +52,13 @@ export function createLevel(ctx: GameContext): LevelData {
   const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true });
 
   const col = new Colliders([DECK, DOCK_Y, ROOF]);
-  const ship = new Geo(), wood = new Geo(), dock = new Geo(), rock = new Geo(true), stone = new Geo(true), glow = new Geo(), ground = new Geo(true), sway = new Geo();
-  const halos: Halo[] = [], puffs: Emitter[] = [];
+  const ship = new Geo(), wood = new Geo(), dock = new Geo(), rock = new Geo(true), stone = new Geo(true), glow = new Geo(), ground = new Geo(true), sway = new Geo(), launch = new Geo(), plank = new Geo();
+  const halos: Halo[] = [], boatHalos: Halo[] = [], puffs: Emitter[] = [];
   buildShip(ship, wood, glow, sway, halos, col);
   buildDock(dock, wood, glow, sway, halos, col);
   buildShore(stone, rock, ground, col);
-  buildBoat(sway, halos, col);
+  buildBoat(launch, boatHalos, sway, halos, col);
+  buildPlank(plank, col);
   buildLighthouse(dock, glow, halos);
   const greens = dress({ ship, wood, dock, sway, halos, puffs, col });
   bounds(col);
@@ -65,7 +66,12 @@ export function createLevel(ctx: GameContext): LevelData {
   const solids = [ship.mesh('ship', later), wood.mesh('timber', later), dock.mesh('dock', later), stone.mesh('shore', later), rock.mesh('arch', later), ground.mesh('ground', later, false)];
   solids[5].receiveShadow = true;
   const swayMesh = sway.mesh('sway', later, false), cliffs: THREE.Mesh[] = [];
-  root.add(...solids, swayMesh, createGreens(greens), glow.mesh('lamps', glowMat, false));
+  const boatMesh = launch.mesh('boat', later, false), plankMesh = plank.mesh('plank', later, false), boatGroup = new THREE.Group();
+  boatGroup.matrixAutoUpdate = false;
+  const boatLights = createHalos(boatHalos);
+  boatLights.matrixAutoUpdate = false;
+  boatGroup.add(boatMesh, boatLights);
+  root.add(...solids, swayMesh, boatGroup, plankMesh, createGreens(greens), glow.mesh('lamps', glowMat, false));
   const walls = new Map<string, THREE.BufferGeometry>();
   for (const { name, spec } of cliffSpecs()) {
     const m = new THREE.Mesh(buildCliff(spec), later);
@@ -80,13 +86,13 @@ export function createLevel(ctx: GameContext): LevelData {
   }
 
   const extra = createSpectacle(walls);
-  const water = createWater(), shoreMap = bakeShoreMap([...solids, swayMesh, ...cliffs].map((m) => m.geometry), extra.feet);
+  const water = createWater(), shoreMap = bakeShoreMap([...solids, swayMesh, boatMesh, ...cliffs].map((m) => m.geometry), extra.feet);
   tiered([solids[0], solids[2]], (lite) => createSolidMaterial('steel', tex('steel'), lite));
-  tiered([solids[1]], (lite) => createSolidMaterial('wood', tex('planks'), lite));
+  tiered([solids[1], plankMesh], (lite) => createSolidMaterial('wood', tex('planks'), lite));
   tiered([solids[3]], (lite) => createRockMaterial('stone', tex('rock-stone'), lite));
   tiered([solids[4]], (lite) => createRockMaterial('arch', tex('rock-cliff'), lite));
   tiered([solids[5]], (lite) => createGroundMaterial(tex('sand'), tex('pebbles'), lite));
-  tiered([swayMesh], (lite) => createSolidMaterial('sway', tex('steel'), lite));
+  tiered([swayMesh, boatMesh], (lite) => createSolidMaterial('sway', tex('steel'), lite));
   tiered(cliffs, (lite) => createRockMaterial('cliff', tex('rock-cliff'), lite));
   tiered([water], (lite) => createWaterMaterial(shoreMap, lite));
   later.dispose();
@@ -110,6 +116,7 @@ export function createLevel(ctx: GameContext): LevelData {
   if (ctx.params?.shot) root.add(createStandins(STANDINS, createSolidMaterial('steel', tex('steel'), true), glowMat));
   root.updateMatrixWorld(true);
 
+  const turn = new THREE.Matrix4(), beacon = new THREE.Vector3();
   // Out at sea the player only flies: the rock towers there collide with their own shape.
   for (const name of ['arch', 'dock', 'east-wall']) root.traverse((o) => { if (o instanceof THREE.Mesh && o.name === name) outAtSea(o.geometry, col); });
 
@@ -119,6 +126,16 @@ export function createLevel(ctx: GameContext): LevelData {
     ...createLayout(),
     airspace: { minX: -56, maxX: 41, minZ: -150, maxZ: 78 },
     heroViews: HERO_VIEWS,
+    boat: {
+      move(at) {
+        plankMesh.visible = !at;
+        const m = boatGroup.matrix.identity();
+        if (at) m.makeTranslation(at.x, 0, at.z).multiply(turn.makeRotationY(at.yaw - BOAT.yaw)).multiply(turn.makeTranslation(-BOAT.x, 0, -BOAT.z));
+        boatGroup.updateMatrixWorld(true);
+        beacon.copy(BEACON).applyMatrix4(m);
+        lamps[3].set(beacon.x, beacon.y, beacon.z, 2.5);
+      },
+    },
     update(t, dt) {
       updateMist(ctx.quality?.tier ?? 'medium', dt);
       wonder.update(ctx, dt);
@@ -133,6 +150,21 @@ export function createLevel(ctx: GameContext): LevelData {
       root.traverse((o) => { if (o instanceof THREE.Mesh || o instanceof THREE.Points) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); } });
     },
   };
+}
+
+/** A broad plank from the rocks to the boat's side. */
+function buildPlank(g: Geo, col: Colliders): void {
+  const x0 = 18.6, z0 = -55.9, x1 = 15.7, z1 = -57.9, y0 = groundY('shore', x0, z0) + 0.04, y1 = 1.05;
+  const len = Math.hypot(x1 - x0, y1 - y0, z1 - z0), at = new THREE.Vector3((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+  const m = new THREE.Matrix4().lookAt(new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x1, y1, z1), new THREE.Vector3(0, 1, 0));
+  const e = new THREE.Euler().setFromRotationMatrix(m, 'YXZ');
+  // Three boards and four battens underneath.
+  for (const s of [-0.33, 0, 0.33]) {
+    const o = new THREE.Vector3(s, 0, 0).applyMatrix4(m);
+    g.add(new THREE.BoxGeometry(0.31, 0.07, len + 0.5).rotateX(e.x).rotateY(e.y), [0.34, 0.25, 0.16], { x: at.x + o.x, y: at.y, z: at.z + o.z });
+  }
+  const solid = new THREE.BoxGeometry(1, 0.1, len + 0.5).applyMatrix4(m).translate(at.x, at.y, at.z);
+  col.add(solid, 'wood');
 }
 
 const at = (area: 'foredeck' | 'dock' | 'shore', x: number, z: number, yaw: number, crouch = false): StandIn => ({ x, y: groundY(area, x, z), z, yaw, crouch });

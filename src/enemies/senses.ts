@@ -22,7 +22,7 @@ export function see(w: World, a: Agent, dt: number): void {
   const was = a.visible;
   a.visible = false;
   // High up is for the view: nobody looks for the player there.
-  if (player.alive && player.position.y < RULES.skyTruce) {
+  if (player.alive && (player.position.y < RULES.skyTruce || w.clock - w.provokedAt < RULES.grudge)) {
     const head = a.points.head;
     eye.copy(player.position).y += player.crouching ? 1.0 : 1.65;
     chest.copy(player.position).y += player.crouching ? 0.65 : 1.15;

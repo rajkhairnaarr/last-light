@@ -1,6 +1,6 @@
 import type { GameContext } from '../../core/types';
 
-export type RunContext = Pick<GameContext, 'level' | 'player' | 'weapons' | 'enemies' | 'input' | 'save'>;
+export type RunContext = Pick<GameContext, 'level' | 'player' | 'weapons' | 'enemies' | 'input' | 'save' | 'beginRun'>;
 
 /** Puts the player back at the start, or at the saved checkpoint, with everything fresh. */
 export function placeRun(ctx: RunContext, fromSave: boolean): void {
@@ -10,7 +10,9 @@ export function placeRun(ctx: RunContext, fromSave: boolean): void {
   ctx.input.reset();
   ctx.enemies.clear();
   ctx.weapons.reset();
+  ctx.level.boat?.move(null);
   ctx.player.revive();
+  ctx.beginRun?.();
   // A fresh run opens in flight, high over the stern with the whole canyon and the sunset ahead.
   if (at === playerSpawn && ctx.player.soar) {
     ctx.player.teleport(at.position.clone().set(7, 27, 50), 0.2, -0.13);

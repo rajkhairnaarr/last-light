@@ -19,6 +19,13 @@ export interface World {
   clock: number;
   /** No hit on a player up high before this. */
   highHitAt: number;
+  /** When the player last fired: a sniper up high is not left in peace. */
+  provokedAt: number;
+  /** Difficulty: multiplies the chance to hit. */
+  aim: number;
+  /** Difficulty: shorter pauses between hits on a flyer, harder hits. */
+  danger: number;
+  maxShooters: number;
   random(): number;
 }
 
@@ -36,6 +43,7 @@ export interface Agent {
   active: boolean;
   alive: boolean;
   health: number;
+  fullHealth: number;
   readonly pose: BodyPose;
   readonly points: BodyPoints;
   readonly view: TargetView;
@@ -106,7 +114,7 @@ export function createAgent(slot: number): Agent {
   const pose = createBodyPose(), points = createBodyPoints(), velocity = new THREE.Vector3();
   const v = () => new THREE.Vector3();
   return {
-    id: 0, slot, active: false, alive: false, health: 0, pose, points, velocity,
+    id: 0, slot, active: false, alive: false, health: 0, fullHealth: 0, pose, points, velocity,
     view: { id: 0, chest: points.chest, head: points.head, velocity, alive: false },
     path: createPath(), want: { kind: null, goal: v(), seq: 0, since: 0 }, moving: false, speed: 0, wantYaw: 0, wantCrouch: 0, wantAim: 0, wantPitch: 0, angleAt: -99, goal: v(), progress: v(), progressAt: 0, stuck: 0, gait: -1, gaveUpAt: -99,
     foot: [0, 1].map((i) => ({ from: v(), to: v(), at: pose.feet[i], t: 1, dur: 0.3 })),

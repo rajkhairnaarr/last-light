@@ -20,6 +20,7 @@ import { createWeapons } from '../weapons/createWeapons';
 import { createMenus } from '../ui/menus/createMenus';
 import type { LoadingScreen } from '../ui/loadingScreen';
 import { createPerfOverlay } from '../ui/perfOverlay';
+import { createRunSystem } from './runSystem';
 import { createSaveStore } from './saveStore';
 import { createSettingsStore } from './settingsStore';
 
@@ -68,12 +69,13 @@ export async function compose(canvas: HTMLCanvasElement, ui: HTMLElement, loadin
   ctx.pipeline = createPipeline(ctx);
   const menus = createMenus(ctx);
 
+  const runSystem = createRunSystem(ctx);
   const levelSystem: System = { name: 'level', update: (dt) => ctx.level.update?.(ctx.time, dt) };
   // renderer.info is reset once per frame so stats() covers every pass.
   const infoReset: System = { name: 'info-reset', runsWhenPaused: true, update: () => renderer.info.reset() };
 
   const engine = new Engine(ctx, [
-    infoReset, input.system, menus.system, weapons.aimAssist, player.system, weapons.system, enemies.system, levelSystem, quality.system,
+    infoReset, input.system, menus.system, weapons.aimAssist, player.system, weapons.system, enemies.system, runSystem, levelSystem, quality.system,
     createPerfOverlay(ctx), createDebugPanel(ctx),
   ]);
   const api = installTestApi(ctx, engine);

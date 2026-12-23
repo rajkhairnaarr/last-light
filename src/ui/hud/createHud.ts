@@ -1,4 +1,5 @@
 import type { GameContext, WeaponsApi } from '../../core/types';
+import { createRunHud } from './runHud';
 import './hud.css';
 
 const ARCS = 4;
@@ -79,6 +80,7 @@ export function createHud(ctx: GameContext, weapons: WeaponsApi) {
   const hurts = arcs('hurt');
   const warns = arcs('warn');
   ctx.ui.appendChild(root);
+  const runHud = ctx.run ? createRunHud(ctx, root) : null;
 
   /** The arc already pointing that way, or the most faded one. */
   function point(pool: Arc[], x: number, z: number, life: number): void {
@@ -160,6 +162,7 @@ export function createHud(ctx: GameContext, weapons: WeaponsApi) {
 
   function update(dt: number): void {
     const player = ctx.player;
+    runHud?.update(dt);
     const camera = ctx.camera;
     if (stale && !root.hidden) clearOfPause();
 
@@ -217,6 +220,7 @@ export function createHud(ctx: GameContext, weapons: WeaponsApi) {
     clear,
     dispose(): void {
       for (const off of offs) off();
+      runHud?.dispose();
       root.remove();
     },
   };

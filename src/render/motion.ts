@@ -23,7 +23,7 @@ export function createHalos(list: Halo[]): THREE.Mesh {
       ${SWAY_GLSL}
       void main() {
         vP = position.xy * 2.0; vC = aCol.rgb;
-        vec3 c = aAt.xyz + swayBy(aSway, uTime);
+        vec3 c = (modelMatrix * vec4(aAt.xyz + swayBy(aSway, uTime), 1.0)).xyz;
         if (aCol.a > 1.5) { // floor pool
           gl_Position = uTier > 0.5 ? vec4(2.0) : projectionMatrix * viewMatrix * vec4(c + vec3(position.x, 0.0, position.y) * aAt.w, 1.0);
           return;

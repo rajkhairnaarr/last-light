@@ -23,7 +23,7 @@ function busyElsewhere(w: World, a: Agent): boolean {
 
 export function startBurst(w: World, a: Agent): boolean {
   if (a.burst > 0) return true;
-  if (!a.visible || a.meter < 1 || w.clock < a.reactAt || w.clock < a.staggerUntil || !w.shooters.acquire(a.id)) return false;
+  if (!a.visible || a.meter < 1 || w.clock < a.reactAt || w.clock < a.staggerUntil || (!w.shooters.has(a.id) && w.shooters.count >= w.maxShooters) || !w.shooters.acquire(a.id)) return false;
   a.burst = 3 + Math.floor(w.random() * 3);
   // The first burst of a meeting is a warning in itself: all of it goes wide.
   a.missing = a.firstBurst;
@@ -70,7 +70,7 @@ export function updateBurst(w: World, a: Agent): void {
   const chance = hitChance(distance, player.grounded === false ? player.velocity.length() : Math.hypot(player.velocity.x, player.velocity.z), w.clock - a.sightedAt, busyElsewhere(w, a), player.grounded === false);
   // Up high is where the fun is: however many are shooting, the hits come slowly. Never not at all.
   const high = player.grounded === false || player.position.y - a.pose.position.y > 1.2 || !reachable(w, player.position);
-  const hit = !a.missing && (!high || w.clock >= w.highHitAt) && w.random() < chance;
+  const hit = !a.missing && (!high || w.clock >= w.highHitAt) && w.random() < chance * w.aim;
   side.set(aim.z - muzzle.z, 0, muzzle.x - aim.x).normalize();
   if (hit) {
     aim.addScaledVector(side, between(w, -0.12, 0.12)).y += between(w, -0.2, 0.2);
@@ -86,9 +86,9 @@ export function updateBurst(w: World, a: Agent): void {
     fired.end.copy(aim);
     if (high) {
       const gap = player.grounded === false ? RULES.highGapAir : Math.hypot(player.velocity.x, player.velocity.z) > 1 ? RULES.highGapMoving : RULES.highGap;
-      w.highHitAt = w.clock + gap;
+      w.highHitAt = w.clock + gap / w.danger;
     }
-    player.hurt(Math.round(between(w, RULES.damageMin, RULES.damageMax)), muzzle);
+    player.hurt(Math.round(between(w, RULES.damageMin, RULES.damageMax) * (0.75 + 0.25 * w.danger)), muzzle);
   } else fired.end.copy(muzzle).addScaledVector(fired.dir, 80);
   w.ctx.events.emit('weapon:fire', fired);
   if (blocked) {

@@ -56,7 +56,8 @@ export const HEALTH = {
 
 /** Where a death sends the player: the last checkpoint reached, else the start. Waves (Batch 3) refine this. */
 export function respawnPoint(ctx: GameContext): SpawnPoint {
-  return ctx.level.checkpoints[ctx.save?.data.checkpoint ?? -1] ?? ctx.level.playerSpawn;
+  const { checkpoints, playerSpawn } = ctx.level;
+  return checkpoints[Math.min(ctx.save?.data.checkpoint ?? -1, checkpoints.length - 1)] ?? playerSpawn;
 }
 
 /** Take-off speed that tops out exactly `height` up, float included. */
@@ -517,8 +518,8 @@ export function createPlayer(ctx: GameContext): { state: PlayerState; system: Sy
 
     const step = 1 / 60;
     alpha = THREE.MathUtils.clamp(alpha + dt, 0, step);
-    // The menu owns the camera while it is up.
-    if (ctx.state.phase !== 'menu') place(alpha / step, dt);
+    // The menu and the closing scene own the camera while they are up.
+    if (ctx.state.phase !== 'menu' && ctx.state.phase !== 'extraction' && ctx.state.phase !== 'won') place(alpha / step, dt);
   }
 
   return { state, system: { name: 'player', fixedUpdate, update } };
