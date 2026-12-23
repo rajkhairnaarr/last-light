@@ -137,7 +137,8 @@ export function createHud(ctx: GameContext, weapons: WeaponsApi) {
       hit.classList.add('on');
     }),
     ctx.events.on('player:damage', (e) => point(hurts, e.from.x, e.from.z, HURT_TIME)),
-    ctx.events.on('enemy:warn', (e) => point(warns, e.position.x, e.position.z, WARN_TIME)),
+    // In free roam nothing can hurt: no warning either.
+    ctx.events.on('enemy:warn', (e) => ctx.run?.roam || point(warns, e.position.x, e.position.z, WARN_TIME)),
   ];
 
   function updateArcs(pool: Arc[], dt: number, offScreenOnly: number): void {

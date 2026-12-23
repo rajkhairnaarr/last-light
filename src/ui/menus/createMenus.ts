@@ -32,9 +32,11 @@ export function createMenus(ctx: GameContext): { system: System; open(): void } 
     if (hasSavedRun(ctx)) ask('Start a new run? The saved checkpoint will be lost.', 'New run', () => start(false));
     else start(false);
   });
+  // No question asked: the saved run is left as it is.
+  const roam = button('Free roam', () => start(false, true));
   const titleSettings = button('Settings', () => show('settings'));
   const titleCredits = button('Credits', () => show('credits'));
-  titleColumn.append(heading, resumeRun, play, titleSettings, titleCredits);
+  titleColumn.append(heading, resumeRun, play, roam, titleSettings, titleCredits);
   title.append(titleColumn);
   title.setAttribute('role', 'dialog');
   title.setAttribute('aria-label', 'Last Light main menu');
@@ -61,14 +63,16 @@ export function createMenus(ctx: GameContext): { system: System; open(): void } 
   });
   const pauseSettings = button('Settings', () => show('settings'));
   const quit = button('Quit to menu', () => {
-    // In the closing scene the run is over and recorded: there is no checkpoint left to keep.
-    const kept = ctx.state.phase === 'extraction' ? 'You made it out, and your time is saved.' : 'You keep your last checkpoint.';
-    ask(`Quit to the menu? ${kept}`, 'Quit', () => {
+    const leave = () => {
       placeRun(ctx, false);
       ctx.state.setPhase('menu');
       ctx.state.setPaused(false);
       fadeIn();
-    });
+    };
+    if (ctx.run?.roam) return ask('Quit to the menu?', 'Quit', leave);
+    // In the closing scene the run is over and recorded: there is no checkpoint left to keep.
+    const kept = ctx.state.phase === 'extraction' ? 'You made it out, and your time is saved.' : 'You keep your last checkpoint.';
+    ask(`Quit to the menu? ${kept}`, 'Quit', leave);
   });
   pausePanel.append(el('h2', '', 'Paused'), resume, restart, pauseSettings, quit);
   pause.append(pausePanel);
@@ -201,6 +205,8 @@ export function createMenus(ctx: GameContext): { system: System; open(): void } 
       resumeRun.hidden = !saved;
       play.classList.toggle('primary', !saved);
     }
+    // There is nothing to restart in free roam.
+    if (next === 'pause') restart.hidden = !!ctx.run?.roam;
     if (next === 'won') showResults();
     if (next === 'settings') {
       settings.sync();
@@ -251,11 +257,11 @@ export function createMenus(ctx: GameContext): { system: System; open(): void } 
     } catch { /* the next click on the view tries again */ }
   }
 
-  function start(fromSave: boolean): void {
+  function start(fromSave: boolean, roaming = false): void {
     goFullscreen();
     wantGyro();
-    if (!fromSave) ctx.save.clearRun();
-    placeRun(ctx, fromSave);
+    if (!fromSave && !roaming) ctx.save.clearRun();
+    placeRun(ctx, fromSave, roaming);
     fadeIn();
     ctx.state.setPhase('playing');
     ctx.state.setPaused(false);

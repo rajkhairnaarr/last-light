@@ -133,7 +133,8 @@ export function createPlayer(ctx: GameContext): { state: PlayerState; system: Sy
   let dead = 0;
 
   function hurt(amount: number, from: THREE.Vector3): void {
-    if (ctx.state.phase !== 'playing' || !state.alive || protection > 0 || !(amount > 0)) return;
+    // Free roam: nothing hurts.
+    if (ctx.state.phase !== 'playing' || !state.alive || protection > 0 || !(amount > 0) || ctx.run?.roam) return;
     state.health = Math.max(0, state.health - amount);
     sinceHurt = 0;
     damage.amount = amount;

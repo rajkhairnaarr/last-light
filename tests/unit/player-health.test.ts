@@ -49,6 +49,13 @@ describe('player health', () => {
     expect(p.health).toBe(100);
   });
 
+  it('takes nothing at all in free roam', () => {
+    const { ctx, p, calls } = setup();
+    ctx.run = { roam: true } as GameContext['run'];
+    p.hurt(500, from);
+    expect([p.health, p.alive, calls]).toEqual([100, true, []]);
+  });
+
   it('dies, sinks, and comes back at the spawn after 2.2 s with everything reset', () => {
     const { ctx, p, state, run, calls, spawn } = setup();
     const standing = (run(0.1), ctx.camera.position.y);

@@ -16,13 +16,16 @@ export function lightOnPlayer(w: World): number {
   return shade;
 }
 
+/** Free roam, and the player has left them alone long enough. */
+export const atPeace = (w: World): boolean => w.peace > 0 && w.clock - w.provokedAt >= w.peace;
+
 /** Sight, with a meter that fills faster the closer, more central and more lit the player is. */
 export function see(w: World, a: Agent, dt: number): void {
   const player = w.ctx.player, pose = a.pose;
   const was = a.visible;
   a.visible = false;
   // High up is for the view: nobody looks for the player there.
-  if (player.alive && (player.position.y < RULES.skyTruce || w.clock - w.provokedAt < RULES.grudge)) {
+  if (player.alive && !atPeace(w) && (player.position.y < RULES.skyTruce || w.clock - w.provokedAt < RULES.grudge)) {
     const head = a.points.head;
     eye.copy(player.position).y += player.crouching ? 1.0 : 1.65;
     chest.copy(player.position).y += player.crouching ? 0.65 : 1.15;
@@ -64,7 +67,7 @@ export function see(w: World, a: Agent, dt: number): void {
 
 /** A noise at `at`: the enemy learns roughly where, never exactly. */
 export function hear(w: World, a: Agent, at: THREE.Vector3, range: number, loud: boolean): void {
-  if (!a.alive || a.visible || a.pose.position.distanceTo(at) > range) return;
+  if (!a.alive || a.visible || atPeace(w) || a.pose.position.distanceTo(at) > range) return;
   const blur = Math.min(2.5, a.pose.position.distanceTo(at) * 0.08);
   a.lastKnown.set(at.x + between(w, -blur, blur), at.y, at.z + between(w, -blur, blur));
   a.known = true;

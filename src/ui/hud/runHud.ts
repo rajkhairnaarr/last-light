@@ -133,7 +133,7 @@ export function createRunHud(ctx: GameContext, hud: HTMLElement) {
       }
       if (left > 0 && (left -= dt) <= 0) note.classList.remove('on');
       if (gotLeft > 0 && (gotLeft -= dt) <= 0) got.classList.remove('on');
-      const next = run.stage === 'idle' || run.stage === 'ready' ? '' : run.stage === 'escape' ? 'Reach the boat'
+      const next = run.stage === 'idle' || run.stage === 'ready' || run.stage === 'roam' ? '' : run.stage === 'escape' ? 'Reach the boat'
         : run.stage === 'clear' ? `Wave ${run.wave + 1} clear` : `Wave ${run.wave + 1} / ${run.waves}  ·  ${run.left} left`;
       if (next !== line) { line = next; wave.textContent = next; wave.hidden = !next; }
       if (phase === 'playing') mark(dt);

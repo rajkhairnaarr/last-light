@@ -175,10 +175,12 @@ export interface SaveStore {
 }
 
 /* ---------- the run ---------- */
-/** idle: menu and test rooms. ready: before a wave. clear: after one. escape: to the boat. */
-export type RunStage = 'idle' | 'ready' | 'fight' | 'clear' | 'escape';
+/** idle: menu and test rooms. ready: before a wave. clear: after one. escape: to the boat. roam: free roam. */
+export type RunStage = 'idle' | 'ready' | 'fight' | 'clear' | 'escape' | 'roam';
 export interface RunState {
   stage: RunStage;
+  /** Free roam: no objectives, no damage, no end to the ammunition, nothing saved. */
+  roam: boolean;
   /** Counted from 0. */
   wave: number;
   readonly waves: number;
@@ -397,8 +399,8 @@ export interface GameContext {
   weapons: WeaponsApi;
   enemies: EnemiesApi;
   run: RunState;
-  /** Starts the waves over, from the saved checkpoint if there is one. */
-  beginRun?(): void;
+  /** Starts the waves over, from the saved checkpoint if there is one. With `roam`, free roam instead. */
+  beginRun?(roam?: boolean): void;
   save: SaveStore;
   quality: QualityState;
   assets: AssetStore;
