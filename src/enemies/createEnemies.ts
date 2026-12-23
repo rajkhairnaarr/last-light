@@ -3,7 +3,8 @@ import type { EnemiesApi, GameContext, PatrolRoute, SpawnPoint, System, TargetHi
 import { refreshShadows } from '../render/lightRig';
 import { type Agent, type World, between, createAgent } from './agent';
 import { Bodies, FALL_TIME } from './body';
-import { arrived, flankCost, takeCover, think, THINK, worthIt } from './brain';
+import { arrived, flankCost, startAdvance, think, THINK, worthIt } from './brain';
+import { createRescue } from './rescue';
 import { Searcher } from './search';
 import { goTo, halt, moveAgent, plantFeet } from './move';
 import { Nav } from './nav';
@@ -13,6 +14,8 @@ import { endBurst, updateBurst } from './shooting';
 import { createRunState, createWaves } from '../game/waves';
 
 const FADE_AT = 6, FADE_TIME = 1.2;
+/** Seconds a hunt keeps following the player. */
+const HUNT_FOR = 30;
 /** Milliseconds a frame may spend building the walkable graph. */
 const NAV_BUDGET = 4;
 
@@ -29,6 +32,7 @@ export function createEnemies(ctx: GameContext, random: () => number = Math.rand
     search: new Searcher({ flankCost, worthIt, arrived }),
     get nav() { return (navigation ??= new Nav(ctx.level)); },
   };
+  const rescue = createRescue(world);
   const bodies = new Bodies(RULES.maxActive);
   ctx.scene?.add(bodies.group);
   const targets = agents.map((a) => a.view);
@@ -83,7 +87,10 @@ export function createEnemies(ctx: GameContext, random: () => number = Math.rand
     a.state = 'patrol';
     a.stateAt = world.clock;
     a.thinkAt = world.clock + (a.slot * THINK) / RULES.maxActive;
-    a.known = a.visible = a.exposed = a.spent = a.blocked = a.fled = a.missing = false;
+    a.known = a.visible = a.exposed = a.spent = a.blocked = a.missing = false;
+    a.huntUntil = 0;
+    a.anchor.copy(pose.position);
+    a.anchorAt = world.clock;
     a.lastSeen = a.sightedAt = a.warnedAt = a.gaveUpAt = -99;
     a.angleAt = -99;
     a.meter = a.noise = a.burst = a.bursts = a.blanks = a.searched = a.staggerUntil = a.reactAt = 0;
@@ -161,6 +168,18 @@ export function createEnemies(ctx: GameContext, random: () => number = Math.rand
       world.flankers.clear();
       draw();
     },
+    hunt() {
+      for (const a of agents) {
+        if (!a.alive) continue;
+        a.huntUntil = world.clock + HUNT_FOR;
+        a.lastKnown.copy(ctx.player.position);
+        a.known = true;
+        a.meter = 1;
+        a.alertAt = -1;
+        // One already walking or firing at the player carries on.
+        if (a.state !== 'advance') startAdvance(world, a);
+      }
+    },
     raycast(origin: THREE.Vector3, dir: THREE.Vector3, maxDistance: number, out: TargetHit): boolean {
       let best = maxDistance, hit: Agent | null = null, head = false;
       for (const a of agents) {
@@ -208,11 +227,6 @@ export function createEnemies(ctx: GameContext, random: () => number = Math.rand
           a.noise = 2;
         }
         a.meter = 1;
-        if (a.health < a.fullHealth / 2 && !a.fled) {
-          // Hurt badly: get out of the open, once.
-          a.fled = true;
-          takeCover(world, a, 'reposition');
-        }
       }
       if (killed) waves.killed();
       ctx.events.emit('enemy:hit', struck);
@@ -276,6 +290,7 @@ export function createEnemies(ctx: GameContext, random: () => number = Math.rand
           if (world.clock >= a.thinkAt) {
             a.thinkAt = world.clock + THINK;
             think(world, a);
+            rescue(a);
           }
           moveAgent(world, a, dt);
           updateBurst(world, a);

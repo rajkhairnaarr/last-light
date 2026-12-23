@@ -434,13 +434,18 @@ describe('a player up high', () => {
   it('on the real level, containers and roofs: nobody stuck, nobody blind', () => {
     const ctx0 = { look: { ...DEFAULT_LOOK }, scene: new THREE.Scene(), quality: { tier: 'medium' } } as unknown as GameContext;
     const level = createLevel(ctx0);
-    const perches: Array<[string, THREE.Vector3, Array<[number, number, number]>]> = [
+    const perches: Array<[string, THREE.Vector3, Array<[number, number, number]>, number?]> = [
       ['foredeck container', V(4.9, 5.75, -9.6), [[0, 3.2, -25], [-2.8, 3.2, -19], [2, 3.2, -30]]],
-      ['bridge roof', V(0, 9.1, 3), [[0, 3.2, -25], [-2.8, 3.2, -18], [2.8, 3.2, -28]]],
+      // Real places to stand: (0, 9.1, 3) is inside the block that sits on this roof, where no player can be.
+      ['bridge roof', V(0, 9.1, 0), [[0, 3.2, -25], [-2.8, 3.2, -18], [2.8, 3.2, -28]]],
+      ['bridge roof, the side', V(-2.9, 9.1, 3), [[0, 3.2, -25], [-2.8, 3.2, -18], [2.8, 3.2, -28]]],
+      // A nook between two tall blocks, seen only from the sides: the way round takes longer.
+      ['bridge roof, the back', V(0, 9.1, 7), [[0, 3.2, -25], [-2.8, 3.2, -18], [2.8, 3.2, -28]], 60],
+      ['top of the bridge', V(0.9, 10.96, 2), [[0, 3.2, -25], [-2.8, 3.2, -18], [2.8, 3.2, -28]]],
       ['dock container', V(18.1, 4.15, 13.4), [[29, 1.6, 7], [23, 1.6, -4], [30, 1.6, 17]]],
       ['hut roof', V(28, 5.5, 5), [[20, 1.6, 10], [23, 1.6, -4], [19, 1.6, 16]]],
     ];
-    for (const [name, perch, starts] of perches) {
+    for (const [name, perch, starts, seconds = 30] of perches) {
       const g = game(level, 5);
       g.player.position.copy(perch);
       g.world.nav.build();
@@ -448,7 +453,7 @@ describe('a player up high', () => {
       let stuck = 0, off = 0, fired = 0;
       const still = new Map<number, number>();
       g.events.on('weapon:fire', (e) => { if (!e.byPlayer) fired++; });
-      g.run(30, () => {
+      g.run(seconds, () => {
         g.player.yaw = Math.atan2(g.player.position.x - 10, g.player.position.z + 25);
         for (const a of g.world.agents) {
           if (!a.alive) continue;
@@ -462,11 +467,61 @@ describe('a player up high', () => {
           }
         }
       });
-      console.log(`${name}: ${fired} shots, ${g.player.hurts.length} hits in 30 s`);
+      console.log(`${name}: ${fired} shots, ${g.player.hurts.length} hits in ${seconds} s`);
       expect([name, stuck, off]).toEqual([name, 0, 0]);
       expect(fired, name).toBeGreaterThan(5);
     }
   }, 120000);
+});
+
+describe('machines', () => {
+  it('armoured ones walk at the player, never run, take no cover and stop to fire', () => {
+    const cover = { position: V(5, 1, -6), facing: V(0, 0, 1), crouch: true, area: 'dock' as const };
+    const g = game(room(undefined, { coverPoints: [cover] }));
+    g.api.spawn({ position: V(0, 1, -13), yaw: Math.PI, area: 'dock' }, { alerted: true, heavy: true });
+    const a = g.world.agents[0], states = new Set<string>();
+    let fastest = 0, closer = 0, last = Infinity;
+    g.run(20, () => {
+      states.add(a.state);
+      fastest = Math.max(fastest, a.velocity.length());
+      const d = a.pose.position.distanceTo(g.player.position);
+      if (d > last + 0.01) closer++;
+      last = d;
+    });
+    expect(fastest).toBeLessThanOrEqual(RULES.heavyPace + 0.05);
+    expect([...states].filter((s) => s === 'cover' || s === 'peek' || s === 'flank')).toEqual([]);
+    expect(closer).toBe(0);
+    expect(last).toBeLessThan(9);
+    expect(g.log.some((e) => e.type === 'fire')).toBe(true);
+  });
+
+  it('hunt brings in robots that know nothing', () => {
+    const g = game(room((c) => c.span(-8, 1, -0.2, 8, 4, 0.2, 'metal')));
+    spawnAt(g, -3, -12, 0, false);
+    spawnAt(g, 3, -12, 0, false);
+    g.run(1);
+    expect(g.world.agents.filter((a) => a.alive && a.known)).toEqual([]);
+    g.api.hunt!();
+    g.run(16);
+    for (const a of g.world.agents) if (a.alive) expect(a.pose.position.z).toBeGreaterThan(0);
+  });
+
+  it('moves one that is off the graph and unseen to a spawn point, but not one in view', () => {
+    // One spawn point out of view behind the player, the rest in front.
+    const at = (x: number, z: number) => ({ position: V(x, 1, z), yaw: 0, area: 'dock' as const });
+    const g = game(room(undefined, { enemySpawns: [at(0, -12), at(10, 14)] }));
+    spawnAt(g, 0, -6, Math.PI, false);
+    const a = g.world.agents[0];
+    // Behind the player, who looks along -z from z = 10: then in front.
+    for (const [z, moved] of [[14, true], [0, false]] as const) {
+      g.player.alive = false;
+      a.pose.position.set(0, 5, z);
+      g.run(9);
+      expect(a.pose.position.y).toBe(5);
+      g.run(2);
+      expect(a.pose.position.y < 2).toBe(moved);
+    }
+  });
 });
 
 /** Lets the search queue finish every order, as a few steps of the game would. */
@@ -741,9 +796,9 @@ describe('a flying player', () => {
       const rise = out.muzzle.y - out.neck.y;
       expect(rise).toBeGreaterThan(Math.sin(pitch) * 0.7 - 0.1);
       expect(out.head.y).toBeGreaterThan(out.chest.y + 0.2);
-      // Arm segments are instances 4..7 of the limbs: none may stretch much past its length.
+      // Arm segments are instances 7..10 of the limbs: none may stretch much past its length.
       const limbs = bodies.group.children[0] as THREE.InstancedMesh, m = new THREE.Matrix4(), s = V(0, 0, 0);
-      for (let i = 4; i < 8; i++) {
+      for (let i = 7; i < 11; i++) {
         limbs.getMatrixAt(i, m);
         s.setFromMatrixScale(m);
         expect(s.y, `arm ${i} at ${pitch}`).toBeLessThan(0.36);

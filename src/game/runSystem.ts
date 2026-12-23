@@ -7,32 +7,38 @@ export const LEAVE = { time: 13, skipAfter: 1.2, back: 2.4 } as const;
 /** How near the boat counts as aboard: walking up the plank, or landing on it. */
 const ABOARD = 3.4;
 
+/** The way out: down the channel, then west between the headland and the second slab. */
+const WAY = new THREE.CatmullRomCurve3([[8.6, -57.3], [3, -73], [-12, -89], [-38, -104], [-74, -124], [-118, -160], [-176, -236]].map(([x, z]) => new THREE.Vector3(x, 0, z)));
+const WAY_LENGTH = WAY.getLength();
+
 /** Supplies, boarding, the closing scene and the records. The waves themselves are stepped with the enemies. */
 export function createRunSystem(ctx: GameContext): System {
   const on = ctx.params.room !== 'test' && !ctx.params.shot;
   const pickups = on ? createPickups(ctx) : null;
-  const hold = new THREE.Vector3(), look = new THREE.Vector3(), want = new THREE.Vector3(), boat = { x: BOAT.x, z: BOAT.z, yaw: BOAT.yaw };
+  const hold = new THREE.Vector3(), look = new THREE.Vector3(), want = new THREE.Vector3(), at = new THREE.Vector3(), ahead = new THREE.Vector3(), boat = { x: BOAT.x, z: BOAT.z, yaw: BOAT.yaw };
   let t = 0, dry = 0, forced = -1, skip = false;
   const smooth = THREE.MathUtils.smoothstep;
 
-  /** Backs off the rocks while turning, then out down the middle of the channel. */
+  /** Backs off the rocks while turning, then out of the canyon by its western mouth, into the sunset. */
   function sail(time: number): void {
     const b = smooth(time, 0, LEAVE.back + 0.6), s = Math.max(0, time - LEAVE.back);
-    const run = s < 4 ? 1.3 * s * s : 20.8 + 10.4 * (s - 4);
-    const bend = smooth(run, 0, 34);
-    boat.x = BOAT.x - 5 * b - 9 * bend;
-    boat.z = BOAT.z + 1.2 * b - run;
-    boat.yaw = THREE.MathUtils.lerp(BOAT.yaw, Math.PI / 2 + 0.3 * smooth(run, 0, 10) * (1 - smooth(run, 18, 36)), b);
+    const run = Math.min(s < 4 ? 0.9 * s * s : 14.4 + 7.2 * (s - 4), WAY_LENGTH);
+    WAY.getPointAt(run / WAY_LENGTH, at);
+    WAY.getTangentAt(run / WAY_LENGTH, ahead);
+    boat.x = THREE.MathUtils.lerp(BOAT.x, at.x, b);
+    boat.z = THREE.MathUtils.lerp(BOAT.z, at.z, b);
+    boat.yaw = THREE.MathUtils.lerp(BOAT.yaw, Math.atan2(-ahead.z, ahead.x), b);
     ctx.level.boat?.move(boat);
   }
 
   function camera(dt: number): void {
-    // Follows low over the water, then lets the boat go on alone toward the light.
-    const chase = smooth(t, 0.5, 3.5), stay = smooth(t, 6.5, 12);
-    want.set(boat.x + 3.2 - 2.4 * chase, 3.4 + 1.2 * chase + 5 * stay, Math.min(boat.z + 11 + 9 * stay, -44));
+    // Follows low in the wake, then lets the boat go on alone toward the light.
+    const chase = smooth(t, 0.5, 3.5), stay = smooth(t, 7.5, 12);
+    const back = 12 + 10 * stay;
+    want.set(boat.x - ahead.x * back - ahead.z * 1.6, 3.4 + 1.0 * chase + 3.2 * stay, boat.z - ahead.z * back + ahead.x * 1.6);
     if (t <= dt * 1.5) hold.copy(want);
-    else hold.lerp(want, 1 - Math.exp(-(2.6 - 1.7 * stay) * dt));
-    look.set(boat.x - 1.5 * chase, 2.6 + 3.5 * stay, boat.z - 6 - 16 * stay);
+    else hold.lerp(want, 1 - Math.exp(-(2.6 - 2.1 * stay) * dt));
+    look.set(boat.x + ahead.x * (6 + 10 * stay), 2.6 + 3.5 * stay, boat.z + ahead.z * (6 + 10 * stay));
     const c = ctx.camera;
     c.position.copy(hold);
     c.up.set(0, 1, 0);

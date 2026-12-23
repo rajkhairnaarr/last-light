@@ -6,7 +6,9 @@ import { bindAtmosphere } from '../../render/atmosphere';
 const TRACERS = 20;
 const TRACER_SPEED = 230;
 const TRACER_LENGTH = 7;
-const PUFFS = 72;
+const PUFFS = 110;
+/** Our rounds burn, theirs are cold. */
+const WARM = [3.2, 1.9, 0.8], COLD = [1.0, 2.6, 3.8];
 const MARKS = 48;
 
 interface Burst { color: THREE.Color; count: number; size: number; grow: number; life: number; speed: number; gravity: number; alpha: number }
@@ -19,11 +21,17 @@ const DUST: Record<Surface, Burst> = {
   wood: burst(0x7a5836, 5, 0.06, 0.45, 0.5, 1.8, 5, 0.85),
   concrete: burst(0xa8a498, 5, 0.1, 0.8, 0.6, 1.2, 1.5, 0.75),
   water: burst(0xd6e6ea, 7, 0.08, 0.5, 0.5, 2.6, 9, 0.8),
-  flesh: burst(0x5e1410, 4, 0.07, 0.4, 0.3, 1.2, 3, 0.85),
+  flesh: burst(0x3a444c, 3, 0.07, 0.5, 0.35, 1.0, 0.5, 0.6),
   glass: burst(0xcfe8ee, 4, 0.04, 0.1, 0.45, 2.4, 8, 0.9),
 };
 const SPARK = burst(0xffffff, 6, 0.028, -0.02, 0.22, 5, 9, 1);
 SPARK.color.setRGB(6, 2.6, 0.7);
+/** What comes out of a robot: cold and white. */
+const ARC = burst(0xffffff, 8, 0.034, -0.02, 0.3, 5.5, 11, 1);
+ARC.color.setRGB(2.2, 4.6, 6);
+const BREAK = burst(0xffffff, 18, 0.05, -0.02, 0.6, 7.5, 12, 1);
+BREAK.color.setRGB(2.6, 5, 6.4);
+const SMOKE = burst(0x20282e, 6, 0.3, 0.8, 1.1, 0.9, -1.2, 0.55);
 
 export function createEffects(ctx: GameContext, playerMuzzle: ((out: THREE.Vector3) => THREE.Vector3) | null) {
   const root = new THREE.Group();
@@ -39,7 +47,7 @@ export function createEffects(ctx: GameContext, playerMuzzle: ((out: THREE.Vecto
     const v = i * 4;
     index.push(v, v + 1, v + 2, v + 2, v + 1, v + 3);
     // Tail dark, head bright: additive, so dark is invisible.
-    for (let k = 2; k < 4; k++) colors.set([3.2, 1.9, 0.8], v * 3 + k * 3);
+    for (let k = 2; k < 4; k++) colors.set(WARM, v * 3 + k * 3);
   }
   lines.setAttribute('position', new THREE.BufferAttribute(positions, 3).setUsage(THREE.DynamicDrawUsage));
   lines.setAttribute('color', new THREE.BufferAttribute(colors, 3));
@@ -101,9 +109,12 @@ export function createEffects(ctx: GameContext, playerMuzzle: ((out: THREE.Vecto
   const tail = new THREE.Vector3();
   const toEye = new THREE.Vector3();
   const forward = new THREE.Vector3(0, 0, 1);
+  const up = new THREE.Vector3(0, 1, 0);
 
-  function tracer(from: THREE.Vector3, end: THREE.Vector3): void {
-    const t = tracers[nextTracer];
+  function tracer(from: THREE.Vector3, end: THREE.Vector3, tint: number[]): void {
+    const t = tracers[nextTracer], at = nextTracer * 12 + 6;
+    for (let k = 0; k < 6; k++) colors[at + k] = tint[k % 3];
+    lines.attributes.color.needsUpdate = true;
     nextTracer = (nextTracer + 1) % TRACERS;
     t.from.copy(from);
     t.dir.subVectors(end, from);
@@ -131,6 +142,7 @@ export function createEffects(ctx: GameContext, playerMuzzle: ((out: THREE.Vecto
   function impact(e: GameEvents['impact']): void {
     emit(e.point, e.normal, DUST[e.surface]);
     if (e.surface === 'metal' || e.surface === 'glass' || e.surface === 'rock') emit(e.point, e.normal, SPARK);
+    if (e.surface === 'flesh') emit(e.point, e.normal, ARC);
     if (e.surface === 'water' || e.surface === 'flesh' || e.surface === 'glass') return;
     turn.setFromUnitVectors(forward, e.normal);
     at.copy(e.point).addScaledVector(e.normal, 0.006);
@@ -143,9 +155,14 @@ export function createEffects(ctx: GameContext, playerMuzzle: ((out: THREE.Vecto
 
   const offs = [
     ctx.events.on('weapon:fire', (e) => {
-      tracer(e.byPlayer && playerMuzzle ? playerMuzzle(at) : e.origin, e.end);
+      tracer(e.byPlayer && playerMuzzle ? playerMuzzle(at) : e.origin, e.end, e.byPlayer ? WARM : COLD);
     }),
     ctx.events.on('impact', impact),
+    ctx.events.on('enemy:hit', (e) => {
+      if (!e.killed) return;
+      emit(e.point, up, BREAK);
+      emit(e.point, up, SMOKE);
+    }),
   ];
 
   function update(dt: number): void {
