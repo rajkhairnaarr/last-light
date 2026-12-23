@@ -9,7 +9,7 @@ const PORT = Number(process.env.PORT ?? 4193);
 const out = process.argv[2] ?? 'shots/flow';
 mkdirSync(out, { recursive: true });
 /** Robots per wave, as in waveData.ts. */
-const TOTALS = [6, 8, 10, 12, 15];
+const TOTALS = [7, 8, 9, 10, 11];
 /** A notched phone held sideways. */
 const NOTCH = { sal: 47, sar: 47, sab: 21, sat: 0 };
 

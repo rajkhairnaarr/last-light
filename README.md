@@ -5,7 +5,7 @@ A first-person shooter for phone browsers: the last people against the machines,
 **Play:** https://rajkhairnaarr.github.io/last-light/ (open it on a phone and hold it sideways; a new version can take about 10 minutes to appear).
 
 ## The game
-Five waves of robots, each with a saved checkpoint: the foredeck (6 robots), the bridge (8), the dock (10, with armoured units), the shore (12) and the last stand (15). Then run or fly to the boat while more of them come after you. Die and you return to the wave you were on. The results screen shows time, best time, robots and deaths.
+Five waves of robots, each with a saved checkpoint: the foredeck (7 robots), the bridge (8), the dock (9, with armoured units), the shore (10) and the last stand (11). Then run or fly to the boat while more of them come after you. Die and you return to the wave you were on. The results screen shows time, best time, robots and deaths.
 
 ## Run it
 ```

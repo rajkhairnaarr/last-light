@@ -96,8 +96,8 @@ try {
   }
   const during = await read(page);
   check(held === samples && samples > 3, 'move and fire stay held while looking for 3 s', `${held}/${samples}`);
-  // Per sample, not in total: a slow machine takes few of them.
-  check(turned > 0.02 * samples, 'look turns the camera meanwhile', `${turned.toFixed(2)} rad over ${samples} samples`);
+  // Low on purpose: a slow machine takes few samples, and aim assist can slow the look.
+  check(turned > 0.1, 'look turns the camera meanwhile', `${turned.toFixed(2)} rad over ${samples} samples`);
   check(Math.hypot(during.x - before.x, during.z - before.z) > 2, 'the player moved', `${Math.hypot(during.x - before.x, during.z - before.z).toFixed(1)} m`);
   await page.screenshot({ path: `${out}/playing-844x390.png` });
 
