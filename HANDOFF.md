@@ -34,7 +34,7 @@ Earlier wishes that still hold:
 - Any custom `onBeforeCompile` must call `bindAtmosphere(shader)`. `ATMO_GLSL` does not declare `uTime`. Shader errors appear only in the console, not as page errors.
 - Call `refreshShadows()` after moving static shadow casters.
 - Budget: about 280k triangles at most, including the shadow frame. Last phone reading, before the rain: 52 fps, 1% low 32, 19.2 ms, 1.60x high, 42 draw calls, 142k triangles. Nothing read since rain, rays and lens water; software frame time rose about 40%.
-- Fresh machine: `npm ci`. View scripts are in `tools/handoff/` (`node rain.mjs <absolute dist-link dir>` writes a picture beside that folder; the import base `/home/user/` at the top may need changing). Look for "dist-link ready" in the build output before trusting pictures.
+- Fresh machine: `npm ci`, then `node tools/assets/fetch.mjs` (source textures are not in git; `build:link` fails without them). Checked on a clean copy: the result matches the live game. View scripts are in `tools/handoff/` (`node rain.mjs <absolute dist-link dir>` writes a picture beside that folder; the import base `/home/user/` at the top may need changing). Look for "dist-link ready" in the build output before trusting pictures.
 - At 9ee147d: type check clean, 346 tests pass without the two files named in step 5, which were not rerun. The menu, control, weapon and enemy browser runs in `tools/visual` were not rerun either.
 
 ## Getting a build online
