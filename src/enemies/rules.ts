@@ -5,6 +5,8 @@ export const RULES = {
   maxActive: 5,
   maxShooters: 2,
   health: 100,
+  /** The armoured ones only ever walk. */
+  heavyPace: 1.5,
   reactionMin: 0.5,
   reactionMax: 0.9,
   glanceMin: 0.25,

@@ -3,6 +3,7 @@ import { type Agent, type EnemyState, type WantKind, type World, between } from 
 import { scoreCover } from './cover';
 import { busy, goTo, halt } from './move';
 import { RAY } from './nav';
+import { RULES } from './rules';
 import { alertGroup, see } from './senses';
 import { endBurst, seenByPlayer, startBurst } from './shooting';
 
@@ -11,6 +12,8 @@ export const THINK = 0.1;
 /** As far up as a rifle goes. */
 export const MAX_PITCH = 1.45;
 const WALK = 1.5, JOG = 2.9, RUN = 4.3;
+/** Further than this, closing in beats standing. Nearer than CLOSE there is nothing left to close. */
+const FAR = 18, CLOSE = 7;
 
 export function enter(w: World, a: Agent, state: EnemyState): void {
   if (a.state === 'flank' && state !== 'flank') w.flankers.release(a.id);
@@ -65,7 +68,9 @@ export function chooseCover(w: World, a: Agent, avoid = -1): number {
     const c = list[i];
     const s = scoreCover(c, a.pose.position, a.lastKnown, taken(w, a, i), () => hiddenFrom(w, c.position, c.crouch ? 0.75 : 1.3, a.lastKnown));
     if (s === -Infinity) continue;
-    const v = s + w.random() * 1.5;
+    // Machines work forward: cover further back than where it stands counts against.
+    const gain = a.pose.position.distanceTo(a.lastKnown) - c.position.distanceTo(a.lastKnown);
+    const v = s + THREE.MathUtils.clamp(gain, -12, 8) * 0.6 + w.random() * 1.5;
     if (pick < 0 || v > score) { pick = i; score = v; }
   }
   return pick;
@@ -73,6 +78,11 @@ export function chooseCover(w: World, a: Agent, avoid = -1): number {
 
 /** Makes for cover, or fights from where it stands when there is none. */
 export function takeCover(w: World, a: Agent, state: 'cover' | 'reposition', speed = RUN): void {
+  // The armoured ones do not hide: they walk at whoever it is.
+  if (a.pose.heavy) {
+    if (a.state !== 'advance') startAdvance(w, a);
+    return;
+  }
   const index = chooseCover(w, a, state === 'reposition' ? a.cover : -1);
   enter(w, a, state);
   a.bursts = a.blanks = 0;
@@ -100,7 +110,63 @@ export function noCover(w: World, a: Agent, speed: number): void {
     goTo(w, a, best, speed);
     return;
   }
-  holdHere(w, a);
+  // Nothing to use and a long way off: close in rather than stand about.
+  if (a.pose.position.distanceTo(a.lastKnown) > FAR) startAdvance(w, a);
+  else holdHere(w, a);
+}
+
+/** Walks toward the player, stopping to fire. */
+export function startAdvance(w: World, a: Agent): void {
+  enter(w, a, 'advance');
+  a.cover = -1;
+  a.crouchCover = false;
+  a.phaseUntil = w.clock + between(w, 1.2, 2.2);
+  walkOn(w, a);
+}
+
+function walkOn(w: World, a: Agent): void {
+  a.ordered.copy(a.lastKnown);
+  goTo(w, a, a.lastKnown, a.pose.heavy ? RULES.heavyPace : JOG);
+}
+
+/** Legs of walking and halts to fire. `exposed` is the halt. */
+function advance(w: World, a: Agent): void {
+  const t = w.clock, p = a.pose.position;
+  if (t < a.huntUntil) { a.lastKnown.copy(w.ctx.player.position); a.known = true; }
+  if (a.burst > 0) {
+    if (t > a.phaseUntil + 2) endBurst(w, a);
+    return;
+  }
+  if (a.blocked) {
+    a.blocked = false;
+    if (seekAngle(w, a, a.pose.heavy ? RULES.heavyPace : JOG)) return;
+  }
+  const flat = Math.hypot(a.lastKnown.x - p.x, a.lastKnown.z - p.z);
+  if (a.exposed) {
+    if (t < a.phaseUntil) {
+      if (!a.spent && a.visible && startBurst(w, a)) a.spent = true;
+      return;
+    }
+    a.exposed = false;
+    a.phaseUntil = t + (a.pose.heavy ? between(w, 2, 3.5) : between(w, 1.2, 2.2));
+    // An ordinary one that has a view goes back to using what cover there is, closer in.
+    if (!a.pose.heavy && a.visible && flat < FAR) { takeCover(w, a, 'reposition'); return; }
+    walkOn(w, a);
+    return;
+  }
+  const near = flat < CLOSE && Math.abs(a.lastKnown.y - p.y) < 2;
+  if (a.visible && a.meter >= 1 && (near || t >= a.phaseUntil)) {
+    halt(a);
+    a.exposed = true;
+    a.spent = false;
+    a.phaseUntil = t + between(w, 1.4, 2);
+  } else if (!busy(a)) {
+    if (!a.visible && t >= a.huntUntil && flat < 2 && t - a.lastSeen > 3) search(w, a);
+    else walkOn(w, a);
+  } else if (a.want.kind === null && t >= a.phaseUntil && a.ordered.distanceToSquared(a.lastKnown) > 9) {
+    a.phaseUntil = t + 1.5;
+    walkOn(w, a);
+  }
 }
 
 const SHELTER_RINGS = [0, 1.5, 3, 5, 7];
@@ -213,6 +279,13 @@ export function arrived(w: World, a: Agent, kind: WantKind, found: boolean): voi
     a.speed = 3.4;
   } else if (kind === 'hold' || kind === 'angle') {
     if (!found) return;
+    if (a.pose.heavy) {
+      // Walks to the better spot and carries on from there.
+      enter(w, a, 'advance');
+      a.phaseUntil = w.clock + 2;
+      a.speed = RULES.heavyPace;
+      return;
+    }
     enter(w, a, 'reposition');
     a.cover = -1;
     a.speed = kind === 'hold' ? JOG : a.speed;
@@ -265,6 +338,7 @@ function goHome(w: World, a: Agent): void {
 
 function decide(w: World, a: Agent): void {
   if (w.clock - a.lastSeen > 5) search(w, a);
+  else if (a.pose.position.distanceTo(a.lastKnown) > 11 && w.random() < 0.5) startAdvance(w, a);
   else if (w.random() < 0.45 && startFlank(w, a)) return;
   else takeCover(w, a, 'reposition');
 }
@@ -305,7 +379,7 @@ function peek(w: World, a: Agent): void {
     }
   } else if (t >= a.phaseUntil) {
     const lost = t - a.lastSeen > 3;
-    if (a.bursts >= 3 || a.blanks >= 2 || t - a.stateAt > 12 || (lost && a.blanks >= 1)) {
+    if (a.bursts >= 2 || a.blanks >= 2 || t - a.stateAt > 7 || (lost && a.blanks >= 1)) {
       decide(w, a);
       return;
     }
@@ -376,6 +450,9 @@ export function think(w: World, a: Agent): void {
       if (t - a.lastSeen > 7 && t - a.stateAt > 3) search(w, a);
       else peek(w, a);
       break;
+    case 'advance':
+      advance(w, a);
+      break;
     case 'flank':
       if (!busy(a) || t - a.stateAt > 14 || (a.visible && a.pose.position.distanceTo(a.lastKnown) < 12)) holdHere(w, a);
       break;
@@ -405,7 +482,8 @@ export function think(w: World, a: Agent): void {
 /** Where to look, how low to be, where the rifle is. */
 function posture(w: World, a: Agent): void {
   const p = a.pose.position, t = w.clock;
-  const watching = a.state === 'peek' || a.state === 'suspicious' || (a.visible && a.meter >= 1);
+  const firing = a.state === 'advance' && a.exposed;
+  const watching = firing || a.state === 'peek' || a.state === 'suspicious' || (a.visible && a.meter >= 1);
   const running = a.moving && a.speed >= RUN && a.state !== 'peek';
   if (a.moving && (running || !watching) && a.path.n) {
     const i = a.path.i * 3;
@@ -416,7 +494,7 @@ function posture(w: World, a: Agent): void {
   if (a.state === 'search' && !a.moving) a.wantYaw += Math.sin(t * 1.7 + a.slot) * 0.25;
 
   a.wantCrouch = a.state === 'peek' && !a.exposed && a.burst === 0 && !a.moving && a.crouchCover ? 1 : 0;
-  a.wantAim = a.state === 'patrol' || a.state === 'return' || running ? 0 : a.state === 'peek' ? (a.exposed || a.burst > 0 ? 1 : 0.2) : 0.6;
+  a.wantAim = a.state === 'patrol' || a.state === 'return' || running ? 0 : firing || a.burst > 0 ? 1 : a.state === 'peek' ? (a.exposed ? 1 : 0.2) : 0.6;
   // A target in sight is aimed at where it is now, up on a roof or mid-jump.
   const foe = a.visible && a.meter >= 1 ? w.ctx.player.position : a.lastKnown;
   a.wantPitch = a.known ? THREE.MathUtils.clamp(Math.atan2(foe.y + 1.2 - a.points.chest.y, Math.max(0.5, Math.hypot(foe.x - p.x, foe.z - p.z))), -1.2, MAX_PITCH) : 0;

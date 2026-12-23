@@ -137,6 +137,7 @@ export interface EnemiesApi extends TargetProvider {
    */
   spawn(at: SpawnPoint, options?: { route?: PatrolRoute; alerted?: boolean; health?: number; heavy?: boolean }): number;
   clear(): void;
+  hunt?(): void;
 }
 
 /* ---------- weapons ---------- */
