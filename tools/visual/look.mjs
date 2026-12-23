@@ -77,6 +77,6 @@ for (const s of SETS[what]) {
 const rows = Math.ceil(shots.length / 2);
 await sharp({ create: { width: W * 2, height: H * rows, channels: 3, background: '#000' } })
   .composite(await Promise.all(shots.map(async (b, i) => ({ input: await sharp(b).resize(W).toBuffer(), left: (i % 2) * W, top: Math.floor(i / 2) * H })))).png().toFile(join(out, `${what}.png`));
-await sharp(shots[0]).toFile(join(out, `${what}-1.png`));
+await Promise.all(shots.map((b, i) => sharp(b).toFile(join(out, `${what}-${i + 1}.png`))));
 console.log(what, 'errors:', watch.errors);
 await browser.close(); await server.close();

@@ -254,7 +254,7 @@ export function createSolidMaterial(kind: 'steel' | 'wood' | 'sway', tex: THREE.
         vec3 rr = reflect(wv, rn); rr.y = abs(rr.y) + 0.02;
         float fr = 0.05 + mix(0.58, 0.92, pud) * pow(1.0 - max(dot(-wv, rn), 0.0), 2.7);
         rr = normalize(rr);
-        outgoingLight = mix(outgoingLight, ${lite && !sway ? 'atmoMirrorL(vFogWorld, rr, mix(3.5, 1.9, pud), atmoAir)' : 'atmoMirror(vFogWorld, rr, mix(3.5, 1.9, pud))'} * vec3(0.80, 0.82, 0.84), fr * solidWet);
+        outgoingLight = mix(outgoingLight, ${lite && !sway ? 'atmoMirrorL(vFogWorld, rr, mix(3.5, 1.9, pud), atmoAir)' : 'atmoMirror(vFogWorld, rr, mix(3.5, 1.9, pud))'} * vec3(0.64, 0.67, 0.71), fr * solidWet);
         outgoingLight += atmoStreak(rr) * solidWet * (0.12 + fr) * 1.15 * smoothstep(0.0, 0.6, atmoSun(vFogWorld) + 0.35);
         outgoingLight += lampGleam(vFogWorld, rr) * solidWet * (0.35 + 0.65 * pud);
       }
