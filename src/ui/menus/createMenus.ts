@@ -60,12 +60,16 @@ export function createMenus(ctx: GameContext): { system: System; open(): void } 
     ask(hasSavedRun(ctx) ? 'Restart from the beginning? The saved checkpoint will be lost.' : 'Restart from the beginning?', 'Restart', go);
   });
   const pauseSettings = button('Settings', () => show('settings'));
-  const quit = button('Quit to menu', () => ask('Quit to the menu? You keep your last checkpoint.', 'Quit', () => {
-    placeRun(ctx, false);
-    ctx.state.setPhase('menu');
-    ctx.state.setPaused(false);
-    fadeIn();
-  }));
+  const quit = button('Quit to menu', () => {
+    // In the closing scene the run is over and recorded: there is no checkpoint left to keep.
+    const kept = ctx.state.phase === 'extraction' ? 'You made it out, and your time is saved.' : 'You keep your last checkpoint.';
+    ask(`Quit to the menu? ${kept}`, 'Quit', () => {
+      placeRun(ctx, false);
+      ctx.state.setPhase('menu');
+      ctx.state.setPaused(false);
+      fadeIn();
+    });
+  });
   pausePanel.append(el('h2', '', 'Paused'), resume, restart, pauseSettings, quit);
   pause.append(pausePanel);
 

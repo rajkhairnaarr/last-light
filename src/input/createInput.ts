@@ -94,8 +94,8 @@ export function createInput(ctx: Omit<GameContext, 'input'>): { state: InputStat
   function pause(): void {
     if (shot) return;
     releaseAll();
-    // The title screen has nothing to pause.
-    if (ctx.state.phase === 'menu' || ctx.state.phase === 'loading') return;
+    // The title and results screens have nothing to pause: pausing would cover the results.
+    if (ctx.state.phase === 'menu' || ctx.state.phase === 'loading' || ctx.state.phase === 'won') return;
     ctx.state.setPaused(true);
   }
 
@@ -138,7 +138,8 @@ export function createInput(ctx: Omit<GameContext, 'input'>): { state: InputStat
     }
     if (!isGame(e.target)) return;
     setDevice('touch');
-    if (ctx.state.paused || shot) return;
+    // Nothing to steer in the closing scene, and the hidden pause button must not take the tap that skips it.
+    if (ctx.state.paused || shot || ctx.state.phase === 'extraction') return;
     try { (e.target as Element).setPointerCapture(e.pointerId); } catch { /* already gone */ }
     router.down(e.pointerId, e.clientX, e.clientY, e.timeStamp);
     if (router.pressed('pause') && state.consume('pause')) return pause();

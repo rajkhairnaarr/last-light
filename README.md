@@ -1,26 +1,27 @@
 # Last Light
 
-First-person shooter for phone browsers. Work in progress: Batch 1 (grey blockout and controls).
+A first-person shooter for phone browsers: the last people against the machines, in a flooded canyon at dusk.
+
+**Play:** https://rajkhairnaarr.github.io/last-light/ (open it on a phone and hold it sideways; a new version can take about 10 minutes to appear).
+
+## The game
+Five waves of robots, each with a saved checkpoint: the foredeck (6 robots), the bridge (8), the dock (10, with armoured units), the shore (12) and the last stand (15). Then run or fly to the boat while more of them come after you. Die and you return to the wave you were on. The results screen shows time, best time, robots and deaths.
 
 ## Run it
 ```
 npm install && npm start
 ```
-
-## Open it on a phone
-1. Put the phone on the same Wi-Fi as the computer.
-2. Open the "Network" address the command prints, for example `http://192.168.1.20:4173/`.
-3. Hold the phone in landscape. Add `#test` to the address for the controls test room.
-
-Over plain `http` the offline copy and Home Screen install do not work: phones require `https` for those.
+To try your own build on a phone, put it on the same Wi-Fi and open the "Network" address the command prints.
 
 ## Controls
-- Touch: left thumb moves (push to the edge to sprint), right thumb looks. Drag from the fire button to aim while firing.
-- Desktop: WASD, mouse, left fire, right aim, R reload, C crouch, Space jump, Q swap, Shift sprint, P pause.
+- Touch: left thumb moves (push to the edge to sprint), right thumb looks. Drag from the fire button to aim while firing. Hold jump in the air to fly, let go to glide, crouch to come down. Tap the weapon to swap. Tap during the closing scene to skip it.
+- Desktop: WASD, mouse, left fire, right aim, R reload, C crouch, Space jump (hold to fly), Q swap, Shift sprint, P pause.
+- Settings (title or pause menu): sensitivity, aim assist, auto-fire, gyro, field of view, brightness, quality, frame rate, button size, opacity, positions and left-handed layout. There is no sound yet.
 - Look panel: G, or a quick three-finger tap in the upper middle of the screen.
 
 ## Checks
 - `npm test` unit tests, `npm run build` type check and build
+- After a build, in a real browser: `node tools/visual/flow-e2e.mjs` (every screen and way through), `menus-e2e.mjs`, `controls-e2e.mjs`
 - `npm run shots` photographs and measures the 8 hero views (about 2 minutes)
 - `npm run e2e`, `e2e:controls`, `e2e:panel`, `e2e:boot`, `e2e:assets` drive the real game in a browser
 

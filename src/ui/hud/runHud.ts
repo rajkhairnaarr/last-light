@@ -24,6 +24,22 @@ export function createRunHud(ctx: GameContext, hud: HTMLElement) {
   const arrow = marker.firstElementChild as HTMLElement, distance = marker.lastElementChild as HTMLElement;
   const at = new THREE.Vector3(), v = new THREE.Vector3();
   let shown = -1, left = 0, gotLeft = 0, line = '', meters = -1, scene = 0, closing = -1, held = 0;
+  /** Where the words of the message are, so the marker can keep out of them. */
+  const words = { left: 0, right: 0, bottom: 0 };
+  const range = document.createRange();
+
+  function measure(): void {
+    words.left = Infinity;
+    words.right = words.bottom = 0;
+    for (const el of [heading, text]) {
+      range.selectNodeContents(el);
+      const r = range.getBoundingClientRect();
+      if (!r.width) continue;
+      words.left = Math.min(words.left, r.left);
+      words.right = Math.max(words.right, r.right);
+      words.bottom = Math.max(words.bottom, r.bottom);
+    }
+  }
 
   function show(title: string, body: string, time: number): void {
     heading.textContent = title;
@@ -31,6 +47,12 @@ export function createRunHud(ctx: GameContext, hud: HTMLElement) {
     text.textContent = body;
     note.classList.add('on');
     left = time;
+    measure();
+  }
+  function hush(): void {
+    left = gotLeft = 0;
+    note.classList.remove('on');
+    got.classList.remove('on');
   }
   const offs = [
     ctx.events.on('pickup', (e) => {
@@ -40,11 +62,13 @@ export function createRunHud(ctx: GameContext, hud: HTMLElement) {
     }),
     ctx.events.on('state', (e) => {
       if (e.phase === 'dead' && !e.paused) show('You fell', ctx.run.stage === 'escape' ? 'Back to the last checkpoint' : `Back to wave ${ctx.run.wave + 1}`, 2.4);
-      if (e.phase === 'menu' || e.phase === 'won') { left = 0; note.classList.remove('on'); shown = ctx.run.noteId; }
+      if (e.phase === 'menu' || e.phase === 'won') { hush(); shown = ctx.run.noteId; }
       if (e.phase === 'extraction' && !e.paused && closing < 0) scene = 0;
       if (e.phase !== 'extraction') closing = -1;
       note.hidden = e.paused;
     }),
+    // Back on your feet, or a restart: what was said before no longer counts.
+    ctx.events.on('player:respawn', hush),
   ];
 
   /** Where to go: the boat, or the nearest robot, or where they will come from. */
@@ -68,6 +92,8 @@ export function createRunHud(ctx: GameContext, hud: HTMLElement) {
     marker.hidden = !on;
     if (!on) return;
     const camera = ctx.camera, w = window.innerWidth, h = window.innerHeight;
+    // The renderer has not run since the player moved: right after a respawn its matrix is where you died.
+    camera.updateMatrixWorld();
     v.copy(at).applyMatrix4(camera.matrixWorldInverse);
     const ahead = v.z < -0.1;
     v.copy(at).project(camera);
@@ -82,6 +108,8 @@ export function createRunHud(ctx: GameContext, hud: HTMLElement) {
       y = h / 2 - (Math.abs(b) < 0.6 ? up : Math.cos(b)) * h * 0.3;
       arrow.style.rotate = `${Math.round((Math.atan2(x - w / 2, h / 2 - y) * 180) / Math.PI)}deg`;
     }
+    // Under a message rather than through it (the arrow reaches 27 px up).
+    if (left > 0 && x > words.left - 34 && x < words.right + 34 && y < words.bottom + 30) y = words.bottom + 30;
     // A robot close by and in view needs no pointing at.
     held = inside && d < 16 && ctx.run.stage === 'fight' ? Math.max(0, held - 4 * dt) : Math.min(1, held + 4 * dt);
     marker.style.opacity = String(Math.round(held * 10) / 10);

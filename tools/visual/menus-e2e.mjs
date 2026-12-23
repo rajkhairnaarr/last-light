@@ -5,7 +5,7 @@ import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { preview } from 'vite';
 
-const PORT = 4104;
+const PORT = Number(process.env.PORT ?? 4193);
 const out = process.argv[2] ?? 'shots/menus';
 const wanted = process.argv.slice(3);
 mkdirSync(out, { recursive: true });
@@ -179,7 +179,7 @@ async function settingsPart() {
     await tap(page, touch, `[data-setting="${key}"]`);
     check((await read(page)).settings[key] === !was, `${key} switch`);
   }
-  check(await page.$eval('.ll-perf', (e) => e.hidden), 'frame rate switches off');
+  check(await page.$eval('.ll-perf', (e) => !e.hidden), 'frame rate is off until switched on here');
   await tap(page, touch, '[data-setting="gyro"]');
   check((await read(page)).settings.gyro, 'gyro switches on (no permission prompt outside iOS)');
   await tap(page, touch, '[data-setting="quality"] [data-value="high"]');
@@ -211,6 +211,8 @@ async function settingsPart() {
 
   // Live values that only show in play.
   await tap(page, touch, '.menu-title button:has-text("Play")');
+  // A new run opens in flight, which widens the view: stand on the deck to read it.
+  await page.evaluate(() => { const g = window.__game.ctx; g.player.teleport(g.level.playerSpawn.position, g.level.playerSpawn.yaw); });
   await step(page, 1);
   s = await read(page);
   check(Math.abs(s.fov - set.fov) < 0.5, 'field of view is used in play', `${s.fov}`);
@@ -270,7 +272,7 @@ async function settingsPart() {
   await tap(page, touch, 'button:has-text("Reset all settings")');
   await tap(page, touch, '.menu-confirm button.primary');
   s = await read(page);
-  check(s.settings.quality === 'auto' && s.settings.fov === 62 && !s.settings.gyro && s.settings.showFps, 'Reset restores the defaults');
+  check(s.settings.quality === 'auto' && s.settings.fov === 62 && !s.settings.gyro && !s.settings.showFps, 'Reset restores the defaults');
   check(errors.length === 0, 'no errors (settings)', errors.join(' | '));
   await context.close();
 }
@@ -466,7 +468,7 @@ async function desktopPart() {
   check((await read(page)).settings.fov === 63, 'arrow keys drive a slider');
   await page.focus('[data-setting="showFps"]');
   await page.keyboard.press('Space');
-  check(!(await read(page)).settings.showFps, 'Space flips a switch');
+  check((await read(page)).settings.showFps, 'Space flips a switch');
   await page.focus('[data-setting="quality"] [aria-checked="true"]');
   await page.keyboard.press('ArrowRight');
   check((await read(page)).settings.quality === 'low', 'arrows choose a quality');

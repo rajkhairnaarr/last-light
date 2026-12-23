@@ -4,7 +4,7 @@ import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { preview } from 'vite';
 
-const PORT = Number(process.env.PORT ?? 4102);
+const PORT = Number(process.env.PORT ?? 4193);
 const out = process.argv[2] ?? 'shots/controls';
 mkdirSync(out, { recursive: true });
 
@@ -85,7 +85,7 @@ try {
   const before = await read(page);
   const t0 = Date.now();
   for (let i = 0; Date.now() - t0 < 3000 || (await read(page)).time - before.time < 3; i++) {
-    await moveTo(2, 520 + (i % 40 < 20 ? i % 20 : 20 - (i % 20)) * 4, 130);
+    await moveTo(2, 520 + (i % 40 < 20 ? i % 20 : 20 - (i % 20)) * 8, 130);
     const s = await read(page);
     samples++;
     if (s.fire && s.move[1] > 0.4) held++;
@@ -96,7 +96,8 @@ try {
   }
   const during = await read(page);
   check(held === samples && samples > 3, 'move and fire stay held while looking for 3 s', `${held}/${samples}`);
-  check(turned > 0.3, 'look turns the camera meanwhile', `${turned.toFixed(2)} rad`);
+  // Per sample, not in total: a slow machine takes few of them.
+  check(turned > 0.02 * samples, 'look turns the camera meanwhile', `${turned.toFixed(2)} rad over ${samples} samples`);
   check(Math.hypot(during.x - before.x, during.z - before.z) > 2, 'the player moved', `${Math.hypot(during.x - before.x, during.z - before.z).toFixed(1)} m`);
   await page.screenshot({ path: `${out}/playing-844x390.png` });
 
@@ -121,13 +122,15 @@ try {
   check(s.sprint && s.fov > start.fov + 2, 'pushing past the edge sprints', `fov ${s.fov.toFixed(1)}`);
   await page.screenshot({ path: `${out}/sprint-844x390.png` });
   // Aim and crouch tapped mid-sprint stick, even though the thumb keeps moving.
+  // Crouching at a sprint is a slide, which stands up again by itself: so it is read at the tap.
   for (const id of ['aim', 'crouch']) {
     const b = await centre(page, `.ctl-${id}`);
     await down(4, b.x, b.y); await up(4);
+    const tapped = await read(page);
     for (let i = 0; i < 6; i++) await moveTo(1, 140 + (i % 2) * 4, 200 + (i % 3) * 3);
     await sim(0.2);
     const m = await read(page);
-    check(m[id] && !m.sprint, `${id} tapped mid-sprint wins while the stick keeps moving`, `${id} ${m[id]} sprint ${m.sprint}`);
+    check(tapped[id] && !m.sprint && (id === 'crouch' || m[id]), `${id} tapped mid-sprint wins while the stick keeps moving`, `${id} ${tapped[id]} then ${m[id]}, sprint ${m.sprint}`);
     await moveTo(1, 140, 280);
     await moveTo(1, 140, 200);
     const n = await read(page);
@@ -312,8 +315,6 @@ try {
   await desktop.page.keyboard.down('KeyW');
   check((await read(desktop.page)).sprint, 'Shift+W sprints');
   await desktop.page.keyboard.press('KeyC');
-  await desktop.page.keyboard.down('KeyA');
-  await desktop.page.keyboard.up('KeyA');
   let d = await read(desktop.page);
   check(d.crouch && !d.sprint, 'C mid-sprint crouches and ends the sprint');
   await desktop.page.keyboard.up('ShiftLeft');

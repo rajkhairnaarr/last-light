@@ -3,7 +3,7 @@ import type { ButtonLayout, Settings, SettingsStore } from '../core/types';
 export const DEFAULT_SETTINGS: Readonly<Settings> = {
   sensitivity: 1, aimSensitivity: 0.6, fov: 62, volume: 0.8, brightness: 1, quality: 'auto',
   buttonScale: 1, buttonOpacity: 0.55, buttonOffsets: {}, leftHanded: false,
-  aimAssist: true, autoFire: false, gyro: false, vibration: true, showFps: true,
+  aimAssist: true, autoFire: false, gyro: false, vibration: true, showFps: false,
 };
 export const SETTINGS_KEY = 'last-light:settings:v1';
 

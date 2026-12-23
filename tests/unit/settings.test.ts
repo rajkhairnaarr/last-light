@@ -28,7 +28,7 @@ describe('settings validation', () => {
   it('fills in an older, partial save', () => {
     const { source } = memory({ [SETTINGS_KEY]: '{"fov":70}' });
     expect(createSettingsStore(source).values).toEqual({ ...DEFAULT_SETTINGS, fov: 70 });
-    expect(DEFAULT_SETTINGS.showFps).toBe(true);
+    expect(DEFAULT_SETTINGS.showFps).toBe(false);
   });
   it('survives corrupt data', () => {
     for (const raw of ['{', 'null', '42', '"x"', '[]']) {
