@@ -113,15 +113,20 @@ export function createRockMaterial(kind: 'cliff' | 'stone' | 'arch', tex: THREE.
           aN /= aN.x + aN.y + aN.z;
           vec3 wp = vFogWorld * ${wall ? '0.052' : cliff ? '0.115' : '0.23'};
           ${wall ? `
-          // Walls hardly ever face up: two sides, blended, and the fine grain from the side they face most.
-          vec2 aW = aN.xz / (aN.x + aN.z);
-          bool isX = aW.x > 0.5;
+          // Blends the two sides this patch faces most, so buttresses, ledges and undersides all keep their grain.
+          // The gradients are handed in, or the switch between sides would show as a line.
           wp.y *= 0.88;
-          vec4 sx = texture2D(uRock, wp.zy), sz = texture2D(uRock, wp.xy + 0.63);
-          r1 = sx * aW.x + sz * aW.y;
-          r2 = texture2D(uRock, (isX ? wp.zy : wp.xy + 0.4) * 4.1);
-          vec3 bend = vec3(0.0, sx.y - 0.5, sx.x - 0.5) * aW.x + vec3(sz.xy - 0.5, 0.0) * aW.y;
-          bend += (isX ? vec3(0.0, r2.y - 0.5, r2.x - 0.5) : vec3(r2.xy - 0.5, 0.0)) * 0.6;
+          vec3 dx = dFdx(wp), dy = dFdy(wp);
+          int one = aN.y > max(aN.x, aN.z) ? 1 : aN.x > aN.z ? 0 : 2;
+          int two = one == 0 ? (aN.y > aN.z ? 1 : 2) : one == 1 ? (aN.x > aN.z ? 0 : 2) : (aN.x > aN.y ? 0 : 1);
+          float share = aN[one] / (aN[one] + aN[two]);
+          #define SIDE(k, v) (k == 0 ? v.zy : k == 1 ? v.xz : v.xy)
+          #define BEND(k, t) (k == 0 ? vec3(0.0, t.y - 0.5, t.x - 0.5) : k == 1 ? vec3(t.x - 0.5, 0.0, 0.5 - t.y) : vec3(t.xy - 0.5, 0.0))
+          vec4 s1 = textureGrad(uRock, SIDE(one, wp) + float(one) * 0.315, SIDE(one, dx), SIDE(one, dy));
+          vec4 s2 = textureGrad(uRock, SIDE(two, wp) + float(two) * 0.315, SIDE(two, dx), SIDE(two, dy));
+          r1 = mix(s2, s1, share);
+          r2 = textureGrad(uRock, SIDE(one, wp) * 4.1 + float(one) * 0.4, SIDE(one, dx) * 4.1, SIDE(one, dy) * 4.1);
+          vec3 bend = BEND(two, s2) * (1.0 - share) + BEND(one, s1) * share + BEND(one, r2) * 0.6;
           ` : lite ? `
           // One projection, the side this patch faces most.
           bool isY = aN.y > max(aN.x, aN.z), isX = aN.x > aN.z;

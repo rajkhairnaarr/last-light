@@ -26,8 +26,12 @@ function bed(s: number, y: number, seed: number): [number, number] {
   const i = Math.floor(q);
   return [i, q - i];
 }
-/** Wall relief in metres: broad buttresses cut into beds and blocks, each bed jutting at its lip and stepping back above it. */
-function relief(s: number, y: number, seed: number): number {
+/**
+ * Wall relief in metres: broad buttresses cut into beds and blocks, each bed jutting at its lip and stepping back above it.
+ * `room` is how much width the wall has left here, 1 at the foot: where it leans in round a corner its columns crowd together,
+ * and relief of full depth would fold into thin ribs.
+ */
+function relief(s: number, y: number, seed: number, room: number): number {
   const w = (noise2(s / 22, y / 30, seed + 5) - 0.5) * 7;
   const q = s + y * 0.08 + w;
   const big = ridge2(q / 44, y / 230, seed) ** 1.4 - 0.45;
@@ -38,7 +42,7 @@ function relief(s: number, y: number, seed: number): number {
   const lip = 1.5 * smooth(0.15, 0.9, f) - 1.9 * smooth(0.9, 1, f);
   // Beds fade in and out along the wall, so no ledge runs the whole length.
   const strong = 0.25 + 0.75 * smooth(0.35, 0.7, noise2(s / 17, y / 21, seed + 11));
-  return big * 11 + mid * 5 + (layer * 1.6 + block * 2.6 + lip * 0.8) * strong + (ridge2(q / 3.1, y / 9, seed + 3) - 0.5) * 0.9;
+  return big * 11 * room ** 0.6 + (mid * 5 + block * 2.6 * strong) * room + (layer * 1.6 + lip * 0.8) * strong + (ridge2(q / 4.2, y / 7, seed + 3) - 0.5) * 0.55 * room;
 }
 
 export function buildCliff(spec: CliffSpec): THREE.BufferGeometry {
@@ -50,11 +54,13 @@ export function buildCliff(spec: CliffSpec): THREE.BufferGeometry {
   const cap = 2, total = rows + 1 + cap;
   const pos = new Float32Array((cols + 1) * total * 3), uv = new Float32Array((cols + 1) * total * 2), col = new Float32Array((cols + 1) * total * 3);
   const len = curve.getLength();
+  const side = pts.map((_, i) => {
+    const a = pts[Math.max(0, i - 2)], b = pts[Math.min(cols, i + 2)], tx = b.x - a.x, tz = b.z - a.z, tl = Math.hypot(tx, tz) || 1;
+    return [tz / tl, -tx / tl]; // left-hand side of travel
+  });
   let k = 0;
   for (let i = 0; i <= cols; i++) {
-    const a = pts[Math.max(0, i - 2)], b = pts[Math.min(cols, i + 2)], p = pts[i];
-    const tx = b.x - a.x, tz = b.z - a.z, tl = Math.hypot(tx, tz) || 1;
-    const nx = tz / tl, nz = -tx / tl; // left-hand side of travel
+    const p = pts[i], [nx, nz] = side[i], i0 = Math.max(0, i - 3), i1 = Math.min(cols, i + 3);
     const s = (i / cols) * len;
     const H = height * (spec.profile?.(p.x, p.z) ?? 1) * (0.8 + 0.34 * noise2(s / 38, 1, seed + 8)) + ridge2(s / 9, 2, seed + 9) * 7 + noise2(s / 3, 3, seed) * 2.5;
     for (let j = 0; j < total; j++, k++) {
@@ -62,7 +68,9 @@ export function buildCliff(spec: CliffSpec): THREE.BufferGeometry {
       const y = over ? H + (over === 1 ? 2 : -3) : -3 + (H + 3) * v ** 1.22;
       const yy = Math.min(y, H);
       // Buttresses taper out near the crest and flare at the foot.
-      const d = relief(s, yy, seed) * amp * (0.45 + 0.55 * smooth(-3, 14, yy)) - yy * lean + 3 * Math.exp(-Math.max(yy, 0) / 5) - over * (spec.cap ?? 14);
+      const inset = -yy * lean, room = THREE.MathUtils.clamp(Math.hypot(
+        pts[i1].x - pts[i0].x + (side[i1][0] - side[i0][0]) * inset, pts[i1].z - pts[i0].z + (side[i1][1] - side[i0][1]) * inset) / Math.hypot(pts[i1].x - pts[i0].x, pts[i1].z - pts[i0].z), 0.08, 1);
+      const d = relief(s, yy, seed, room) * amp * (0.45 + 0.55 * smooth(-3, 14, yy)) - yy * lean + 3 * Math.exp(-Math.max(yy, 0) / 5) - over * (spec.cap ?? 14);
       pos.set([p.x + nx * d, y, p.z + nz * d], k * 3);
       uv.set([s, yy], k * 2);
       const [layer] = bed(s, yy, seed);
