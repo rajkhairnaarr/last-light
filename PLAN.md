@@ -12,10 +12,10 @@ Resume here: read BRIEF.md, ARCHITECTURE.md, then the first unfinished line belo
   - [x] reviewer pass on each, merge, integration run
 - [ ] GATE 1: contact sheet (shots/gate1/sheet-views.png) + phone link. client feedback: too dark, colours too much, wants delightful. NOT approved
   - [x] B1-R look revision (tasks/B1-R-delight.md): reviewer PASS, merged, look values tuned, foam and tank fixed by lead. Client OK at Gate 1 (phone fps not reported yet)
-- [ ] Batch 2 (running): B2-A environment / B2-B weapons, aim assist, health / B2-C enemies / B2-D menus, settings, save. Briefs in tasks/B2-*.md
+- [x] Batch 2: B2-A environment / B2-B weapons, aim assist, health / B2-C enemies / B2-D menus, settings, save. Briefs in tasks/B2-*.md
 - [ ] GATE 2: contact sheet + phone link. STOP
-- [ ] Batch 3: weapons, characters, VFX / HUD, opening, extraction shots / waves, checkpoints, pickups / audio. Then light bake
-- [ ] Batch 4: performance and bugs / polish. Full playthrough review. Fixes
+- [x] Batch 3 (without audio, by the user's choice; no light bake): weapons, characters, VFX / HUD, opening, extraction shots / waves, checkpoints, pickups / audio. Then light bake
+- [x] Batch 4: bugs, full playthrough by bot. Phone performance not read yet
 - [ ] GATE 3: final build. STOP
 
 ## Decisions
