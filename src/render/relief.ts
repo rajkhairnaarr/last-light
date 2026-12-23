@@ -68,6 +68,20 @@ export function waterRelief(): THREE.DataTexture {
   return water;
 }
 
+/** The deck lamps as long soft smears on wet boards. */
+const GLEAM = /* glsl */ `
+vec3 lampGleam(vec3 p, vec3 r) {
+  float s = 0.0;
+  for (int i = 0; i < 3; i++) {
+    vec3 d = uLamp[i].xyz - p;
+    float far = dot(d, d), flat2 = dot(d.xz, d.xz);
+    vec2 a = normalize(r.xz + vec2(1e-5)), b = d.xz * inversesqrt(flat2 + 0.01);
+    float up = r.y - d.y * inversesqrt(far + 0.01);
+    s += uLamp[i].w * exp(-(1.0 - dot(a, b)) * 90.0 - up * up * 9.0) * max(1.0 - far * 0.0016, 0.0) / (3.0 + sqrt(far));
+  }
+  return vec3(1.0, 0.52, 0.21) * s;
+}`;
+
 /** Tangent frame from any uv that is in metres. Leaves T, B scaled so slopes add straight onto the normal. */
 const FRAME = /* glsl */ `
   vec3 px = dFdx(vViewPosition), py = dFdy(vViewPosition);
@@ -79,30 +93,36 @@ const FRAME = /* glsl */ `
 
 /**
  * Rock: Phong with one packed photo texture (RG normal, B occlusion, A tone) read at two unrelated scales, so it does not visibly tile.
- * Walls use their UVs in metres. Boulders, ground and the arch are projected from the two main sides instead, so nothing smears. `tex` comes from the asset store; without it the rock is plain.
+ * Everything is projected from the world's sides, never from UVs: buttresses fold the walls so sharply that UVs smear on them. `tex` comes from the asset store; without it the rock is plain.
  */
 export function createRockMaterial(kind: 'cliff' | 'stone' | 'arch', tex: THREE.Texture | null, lite = false): THREE.Material {
-  const cliff = kind !== 'stone', planar = kind !== 'cliff';
+  const cliff = kind !== 'stone', wall = kind === 'cliff';
   const m = litMaterial(lite, true, { specular: 0x1c1c1c, shininess: 24 });
   const map = { value: tex ?? flatTexture(128, 128, 230, 110) };
   m.onBeforeCompile = (s) => {
     bindAtmosphere(s);
     s.uniforms.uRock = map;
-    s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec2 vMetres;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMetres = uv;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec2 vMetres; uniform sampler2D uRock; float rockWet;')
+      .replace('#include <common>', '#include <common>\nuniform sampler2D uRock; float rockWet;')
       .replace('#include <normal_fragment_maps>', /* glsl */ `
         {
           vec4 r1, r2; vec3 push;
           // The wall behind the dock is a backdrop: broader, softer, in shade.
           float calm = ${kind === 'cliff' ? 'smoothstep(-36.0, -14.0, vFogWorld.z) * step(30.0, vFogWorld.x)' : '0.0'};
-          ${planar ? `
           vec3 gN = inverseTransformDirection(normal, viewMatrix), aN = pow(abs(gN), vec3(5.0));
           aN /= aN.x + aN.y + aN.z;
-          vec3 wp = vFogWorld * ${cliff ? '0.115' : '0.23'};
-          ${lite ? `
+          vec3 wp = vFogWorld * ${wall ? '0.052' : cliff ? '0.115' : '0.23'};
+          ${wall ? `
+          // Walls hardly ever face up: two sides, blended, and the fine grain from the side they face most.
+          vec2 aW = aN.xz / (aN.x + aN.z);
+          bool isX = aW.x > 0.5;
+          wp.y *= 0.88;
+          vec4 sx = texture2D(uRock, wp.zy), sz = texture2D(uRock, wp.xy + 0.63);
+          r1 = sx * aW.x + sz * aW.y;
+          r2 = texture2D(uRock, (isX ? wp.zy : wp.xy + 0.4) * 4.1);
+          vec3 bend = vec3(0.0, sx.y - 0.5, sx.x - 0.5) * aW.x + vec3(sz.xy - 0.5, 0.0) * aW.y;
+          bend += (isX ? vec3(0.0, r2.y - 0.5, r2.x - 0.5) : vec3(r2.xy - 0.5, 0.0)) * 0.6;
+          ` : lite ? `
           // One projection, the side this patch faces most.
           bool isY = aN.y > max(aN.x, aN.z), isX = aN.x > aN.z;
           vec2 q = isY ? wp.xz : isX ? wp.zy : wp.xy;
@@ -117,13 +137,6 @@ export function createRockMaterial(kind: 'cliff' | 'stone' | 'arch', tex: THREE.
           bend += (aN.y > 0.5 ? vec3(r2.x - 0.5, 0.0, 0.5 - r2.y) : aN.x > aN.z ? vec3(0.0, r2.y - 0.5, r2.x - 0.5) : vec3(r2.xy - 0.5, 0.0)) * 0.7;
           `}
           push = (viewMatrix * vec4(bend * ${cliff ? '2.2' : '2.7'}, 0.0)).xyz;
-          ` : `
-          ${FRAME}
-          r1 = texture2D(uRock, vMetres * vec2(0.052, 0.046));
-          r2 = texture2D(uRock, vMetres * vec2(0.21, 0.19) + 0.37);
-          vec2 sl = (r1.xy - 0.5) * 2.3 + (r2.xy - 0.5) * 1.3;
-          push = T * sl.x + B * sl.y;
-          `}
           normal = normalize(normal + push * (1.0 - 0.5 * calm));
           float up = inverseTransformDirection(normal, viewMatrix).y;
           float tone = (0.35 + ${cliff ? '2.1' : '1.9'} * r1.a) * (0.45 + 1.55 * r2.a) * (0.16 + 0.84 * r1.b * r1.b * r2.b);
@@ -138,7 +151,7 @@ export function createRockMaterial(kind: 'cliff' | 'stone' | 'arch', tex: THREE.
           diffuseColor.rgb *= 1.0 - 0.45 * rockWet;
         }`);
     // Cliffs stand too far off to shine: on the lite path they are pure stone and haze.
-    if (!lite || planar) s.fragmentShader = addSheen(s.fragmentShader, '0.05 + 0.55 * rockWet', '0.10', planar ? '0.55' : '0.0');
+    if (!lite || !wall) s.fragmentShader = addSheen(s.fragmentShader, '0.05 + 0.55 * rockWet', '0.10', wall ? '0.0' : '0.55');
   };
   m.customProgramCacheKey = () => 'rock-' + kind;
   return m;
@@ -160,8 +173,8 @@ export function createSolidMaterial(kind: 'steel' | 'wood' | 'sway', tex: THREE.
       .replace('#include <common>', '#include <common>\nattribute vec4 aFace; varying vec2 vMetres; varying vec2 vHalf;' + (sway ? `\nattribute vec4 aSway; uniform float uTime;\n${SWAY_GLSL}` : ''))
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMetres = aFace.xy; vHalf = aFace.zw;' + (sway ? '\ntransformed += swayBy( aSway, uTime );' : ''));
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec2 vMetres; varying vec2 vHalf; uniform sampler2D uSurf, uNoise; float solidWet, solidDamp; vec3 solidUp;`)
-      .replace('#include <fog_pars_fragment>', `#include <fog_pars_fragment>\n#ifdef USE_FOG\n${SKY_GLSL}\n#endif`)
+      .replace('#include <common>', `#include <common>\nvarying vec2 vMetres; varying vec2 vHalf; uniform sampler2D uSurf, uNoise; uniform float uTime; float solidWet, solidDamp; vec3 solidUp;`)
+      .replace('#include <fog_pars_fragment>', `#include <fog_pars_fragment>\n#ifdef USE_FOG\n${SKY_GLSL}\n${GLEAM}\n#endif`)
       .replace('#include <normal_fragment_maps>', /* glsl */ `
         {
           ${FRAME}
@@ -213,10 +226,21 @@ export function createSolidMaterial(kind: 'steel' | 'wood' | 'sway', tex: THREE.
             float w1 = texture2D(uNoise, vec2(dp.x * 0.105, dp.y * 0.026)).a, w2 = w1;
             ${lite ? 'w2 = mix(w1, tx.a, 0.35);' : 'w2 = texture2D(uNoise, vec2(dp.x * 0.47 + 0.3, dp.y * 0.061)).a;'}
             float w = w1 * 0.62 + w2 * 0.38 + (0.5 - tx.b) * 0.10;
-            solidDamp = broad * smoothstep(0.38, 0.54, w);
-            solidWet = broad * (0.16 + 0.24 * solidDamp + 0.60 * smoothstep(0.535, 0.60, w));
-            diffuseColor.rgb *= 1.0 - 0.50 * solidDamp;
-            sl *= 1.0 - 0.6 * solidDamp;
+            // All of it is soaked and dark; standing water gathers in the low boards, its edge soft.
+            float pool = smoothstep(0.49, 0.585, w);
+            solidDamp = broad * (0.55 + 0.45 * smoothstep(0.36, 0.54, w));
+            solidWet = broad * (0.42 + 0.20 * smoothstep(0.36, 0.54, w) + 0.38 * pool);
+            diffuseColor.rgb *= 1.0 - (0.52 + 0.20 * pool) * solidDamp;
+            sl *= 1.0 - 0.75 * pool * broad;
+            // Rain rings on the standing water, close by only.
+            float near = pool * smoothstep(0.05, 0.012, max(fw.x, fw.y));
+            if (near > 0.01) {
+              vec2 rq = dp * 3.1, rc = floor(rq), rf = fract(rq) - 0.5;
+              float rh = fract(sin(dot(rc, vec2(127.1, 311.7))) * 43758.5), rt = fract(uTime * 1.3 + rh);
+              rf -= (vec2(rh, fract(rh * 57.0)) - 0.5) * 0.3;
+              float rd = length(rf), at = rd - rt * 0.36;
+              normal = normalize(normal + (viewMatrix * vec4(rf.x, 0.0, rf.y, 0.0)).xyz / (rd + 0.02) * sin(at * 60.0) * smoothstep(0.07, 0.0, abs(at)) * (1.0 - rt) * 0.55 * near);
+            }
           } else solidWet *= 0.10;
           normal = normalize(normal + T * sl.x + B * sl.y);
         }`);
@@ -225,13 +249,14 @@ export function createSolidMaterial(kind: 'steel' | 'wood' | 'sway', tex: THREE.
       #ifdef USE_FOG
       if (solidWet > 0.01) {
         vec3 wv = normalize(vFogWorld - cameraPosition);
-        float pud = smoothstep(0.45, 0.95, solidWet);
-        vec3 rn = normalize(mix(solidUp, inverseTransformDirection(normal, viewMatrix), mix(0.30, 0.05, pud)));
+        float pud = smoothstep(0.62, 0.98, solidWet);
+        vec3 rn = normalize(mix(solidUp, inverseTransformDirection(normal, viewMatrix), mix(0.32, 0.10, pud)));
         vec3 rr = reflect(wv, rn); rr.y = abs(rr.y) + 0.02;
-        float fr = 0.04 + mix(0.62, 0.88, pud) * pow(1.0 - max(dot(-wv, rn), 0.0), 3.4);
+        float fr = 0.05 + mix(0.58, 0.92, pud) * pow(1.0 - max(dot(-wv, rn), 0.0), 2.7);
         rr = normalize(rr);
-        outgoingLight = mix(outgoingLight, ${lite && !sway ? 'atmoMirrorL(vFogWorld, rr, mix(3.5, 1.5, pud), atmoAir)' : 'atmoMirror(vFogWorld, rr, mix(3.5, 1.5, pud))'} * 0.95, fr * solidWet);
-        outgoingLight += atmoStreak(rr) * solidWet * (0.10 + fr) * 0.9;
+        outgoingLight = mix(outgoingLight, ${lite && !sway ? 'atmoMirrorL(vFogWorld, rr, mix(3.5, 1.9, pud), atmoAir)' : 'atmoMirror(vFogWorld, rr, mix(3.5, 1.9, pud))'} * vec3(0.80, 0.82, 0.84), fr * solidWet);
+        outgoingLight += atmoStreak(rr) * solidWet * (0.12 + fr) * 1.15 * smoothstep(0.0, 0.6, atmoSun(vFogWorld) + 0.35);
+        outgoingLight += lampGleam(vFogWorld, rr) * solidWet * (0.35 + 0.65 * pud);
       }
       #endif
       #include <opaque_fragment>`);

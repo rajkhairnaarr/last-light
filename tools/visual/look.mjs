@@ -22,6 +22,10 @@ const SETS = {
     { eye: [24, 3.3, -14], yaw: 0.3, pitch: 0, bots: [], gun: 1 }, { eye: [24, 3.3, -14], yaw: 0.3, pitch: 0, bots: [], gun: 1, aim: 1 },
     { eye: [2.2, 4.85, -14], yaw: 2.4, pitch: 0, bots: [], reload: 0.4 }, { eye: [2.9, 4.85, 28], yaw: 0.1, pitch: -0.1, bots: [], fire: true },
   ],
+  deck: [
+    { eye: [2.9, 4.85, 28.6], yaw: 0.1, pitch: -0.18, bots: [], bare: 1 }, { eye: [2.2, 4.85, -10], yaw: 0.2, pitch: -0.25, bots: [], bare: 1 },
+    { eye: [18, 3.3, 9.5], yaw: -1.6, pitch: -0.2, bots: [], bare: 1 }, { eye: [2.9, 4.85, -6], yaw: 2.9, pitch: -0.3, bots: [], bare: 1 },
+  ],
   rock: [
     { eye: [-10, 14, 20], yaw: 0.6, pitch: 0.1, bots: [], bare: 1 }, { eye: [-22, 10, -10], yaw: 0.9, pitch: 0.05, bots: [], bare: 1 },
     { eye: [24, 12, -30], yaw: -1.3, pitch: 0.1, bots: [], bare: 1 }, { eye: [0, 30, 40], yaw: 0.1, pitch: -0.1, bots: [], bare: 1 },
