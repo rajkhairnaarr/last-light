@@ -7,6 +7,8 @@ A first-person shooter for phone browsers: the last people against the machines,
 ## The game
 Five waves of robots, each with a saved checkpoint: the foredeck (7 robots), the bridge (8), the dock (9, with armoured units), the shore (10) and the last stand (11). Then run or fly to the boat while more of them come after you. Die and you return to the wave you were on. The results screen shows time, best time, robots and deaths.
 
+**Free roam** on the title screen has no objectives: fly, walk and shoot as you like. Robots leave you alone until you fire, nothing can hurt you, and your saved run is not touched.
+
 ## Run it
 ```
 npm install && npm start
