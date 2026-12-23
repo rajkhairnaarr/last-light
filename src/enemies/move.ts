@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Agent, World } from './agent';
 import { RAY } from './nav';
+import { RULES } from './rules';
 
 const next = new THREE.Vector3();
 const TURN = 9;
@@ -144,6 +145,12 @@ export function halt(a: Agent): void {
   a.want.kind = null;
 }
 
+function playerAhead(w: World, a: Agent, dx: number, dz: number): boolean {
+  const q = w.ctx.player.position, p = a.pose.position;
+  const x = q.x - p.x, z = q.z - p.z;
+  return Math.abs(q.y - p.y) < 1.2 && x * x + z * z < 1.2 * 1.2 && x * dx + z * dz > 0;
+}
+
 /** A body may stand at (x, z): on the graph, and not inside another enemy or the player. */
 function taken(w: World, a: Agent, x: number, z: number): boolean {
   for (const o of w.agents) {
@@ -157,12 +164,14 @@ function taken(w: World, a: Agent, x: number, z: number): boolean {
 function free(w: World, a: Agent, x: number, y: number, z: number): boolean {
   if (w.nav.at(x, y, z) < 0) return false;
   const p = a.pose.position;
+  // One that has already got nowhere squeezes past: two in a narrow way would otherwise stand there.
+  const room = a.stuck > 0 ? 0.2 : 0.62;
   for (const o of w.agents) {
     if (o === a || !o.alive) continue;
     const q = o.pose.position;
     if (Math.abs(q.y - y) > 1.2) continue;
     const d = (q.x - x) ** 2 + (q.z - z) ** 2;
-    if (d < 0.62 * 0.62 && d < (q.x - p.x) ** 2 + (q.z - p.z) ** 2) return false;
+    if (d < room * room && d < (q.x - p.x) ** 2 + (q.z - p.z) ** 2) return false;
   }
   const player = w.ctx.player.position;
   if (Math.abs(player.y - y) > 1.2) return true;
@@ -189,7 +198,11 @@ export function moveAgent(w: World, a: Agent, dt: number): void {
     }
     // Somebody already stands on the goal: this is as close as it gets, rather than circle them.
     if (len < 0.16 || (path.i === path.n - 1 && len < 0.9 && taken(w, a, tx, tz))) arrive(a);
-    else {
+    // The player is standing in the way and there is no round them: fight from here.
+    else if (a.stuck > 0 && playerAhead(w, a, dx, dz)) {
+      a.gaveUpAt = w.clock;
+      halt(a);
+    } else {
       let ux = dx / len, uz = dz / len;
       // Bear right around whoever is ahead.
       for (const o of w.agents) {
@@ -200,7 +213,8 @@ export function moveAgent(w: World, a: Agent, dt: number): void {
         ux = x / n;
         uz = z / n;
       }
-      const step = Math.min(len, a.speed * (pose.crouch > 0.5 ? 0.55 : 1) * dt);
+      const pace = pose.heavy ? Math.min(a.speed, RULES.heavyPace) : a.speed;
+      const step = Math.min(len, pace * (pose.crouch > 0.5 ? 0.55 : 1) * dt);
       // Straight, then sliding along either axis, then round one side or the other.
       for (let k = 0; k < 5; k++) {
         const x = k === 0 ? p.x + ux * step : k === 1 ? p.x + ux * step : k === 2 ? p.x : p.x + (k === 3 ? -uz : uz) * step;

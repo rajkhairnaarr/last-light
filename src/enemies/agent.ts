@@ -5,7 +5,7 @@ import { type Nav, type Path, createPath } from './nav';
 import type { Tokens } from './rules';
 import type { Searcher } from './search';
 
-export type EnemyState = 'patrol' | 'suspicious' | 'cover' | 'peek' | 'reposition' | 'flank' | 'search' | 'return';
+export type EnemyState = 'patrol' | 'suspicious' | 'cover' | 'peek' | 'reposition' | 'advance' | 'flank' | 'search' | 'return';
 
 /** Everything the parts of the enemy code share. */
 export interface World {
@@ -97,8 +97,14 @@ export interface Agent {
   phaseUntil: number;
   bursts: number;
   blanks: number;
-  fled: boolean;
   searched: number;
+  /** Told where the player is, and follows them until then. */
+  huntUntil: number;
+  /** Where the target was when the walk toward it was last ordered. */
+  readonly ordered: THREE.Vector3;
+  /** The last place it covered ground from, and when: the watch for one that is stuck. */
+  readonly anchor: THREE.Vector3;
+  anchorAt: number;
   /* shooting */
   reactAt: number;
   firstBurst: boolean;
@@ -120,7 +126,7 @@ export function createAgent(slot: number): Agent {
     foot: [0, 1].map((i) => ({ from: v(), to: v(), at: pose.feet[i], t: 1, dur: 0.3 })),
     known: false, lastKnown: v(), visible: false, lastSeen: -99, sightedAt: -99, meter: 0, noise: 0, alertAt: -1, alertPos: v(),
     state: 'patrol', stateAt: 0, thinkAt: 0, route: null, routeIndex: 0, waitUntil: 0, cover: -1, hide: v(), peek: v(), crouchCover: false,
-    exposed: false, spent: false, blocked: false, phaseUntil: 0, bursts: 0, blanks: 0, fled: false, searched: 0,
+    exposed: false, spent: false, blocked: false, phaseUntil: 0, bursts: 0, blanks: 0, searched: 0, huntUntil: 0, ordered: v(), anchor: v(), anchorAt: 0,
     reactAt: 0, firstBurst: true, burst: 0, missing: false, nextShot: 0, warnedAt: -99, staggerUntil: 0, deadAt: 0,
   };
 }
