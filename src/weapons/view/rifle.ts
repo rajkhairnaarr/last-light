@@ -56,8 +56,9 @@ export function buildRifle(): WeaponModel {
   gun.block(0.005, 0.058, 0.017, -0.034, -0.126, -0.306, TONE.rag, -0.22, -0.2, false, 0.05);
 
   // Firing hand: palm behind the grip, three fingers round it, one on the trigger.
-  gun.block(0.044, 0.088, 0.046, 0.014, -0.168, 0.106, TONE.glove, -0.36);
-  gun.block(0.05, 0.02, 0.05, 0.012, -0.21, 0.122, TONE.strap, -0.36);
+  gun.limb([0.006, -0.14, 0.106], [0.014, -0.2, 0.126], 0.0205, 0.022, TONE.glove, 0, 12);
+  gun.limb([0.022, -0.146, 0.09], [0.022, -0.2, 0.112], 0.015, 0.02, TONE.glove, 0, 12);
+  gun.limb([0.018, -0.204, 0.122], [0.022, -0.217, 0.13], 0.03, 0.0305, TONE.strap, 0, 12);
   for (let i = 0; i < 3; i++) {
     const y = -0.164 - i * 0.021, z = 0.052 + i * 0.008;
     gun.finger([[0.026, y, z + 0.036], [0.021, y, z], [-0.008, y - 0.002, z - 0.008], [-0.024, y - 0.003, z + 0.008], [-0.022, y - 0.003, z + 0.026]]);

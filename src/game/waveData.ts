@@ -19,8 +19,8 @@ export interface WaveDef {
 }
 
 export const WAVES: readonly WaveDef[] = [
-  { title: 'The foredeck', line: 'They found the ship. Hold the bow.', areas: ['foredeck'], total: 9, active: 3, heavyEvery: 0, health: 80, aim: 0.9, danger: 1.2, shooters: 1 },
-  { title: 'The bridge', line: 'More of them, on the roofs. Do not stop moving.', areas: ['bridge', 'foredeck'], total: 9, active: 4, heavyEvery: 0, health: 90, aim: 1, danger: 1.5, shooters: 2 },
+  { title: 'The foredeck', line: 'They found the ship. Hold the bow.', areas: ['foredeck'], total: 7, active: 3, heavyEvery: 0, health: 80, aim: 0.9, danger: 1.2, shooters: 1 },
+  { title: 'The bridge', line: 'More of them, on the roofs. Do not stop moving.', areas: ['bridge', 'foredeck'], total: 8, active: 4, heavyEvery: 0, health: 90, aim: 1, danger: 1.5, shooters: 2 },
   { title: 'The dock', line: 'They are cutting off the outpost. Clear the way to land.', areas: ['dock'], total: 9, active: 4, heavyEvery: 5, health: 100, aim: 1.2, danger: 1.8, shooters: 2 },
   { title: 'The shore', line: 'Armoured units among the rocks. Break through.', areas: ['shore'], total: 10, active: 5, heavyEvery: 5, health: 100, aim: 1.4, danger: 2.3, shooters: 2 },
   { title: 'The last stand', line: 'Everything they have left stands between you and the boat.', areas: ['shore', 'dock'], total: 11, active: 5, heavyEvery: 4, health: 100, aim: 1.85, danger: 3.1, shooters: 3 },
