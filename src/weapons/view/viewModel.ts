@@ -176,7 +176,7 @@ export function createViewModel(ctx: GameContext, arsenal: Arsenal) {
       flash.scale.setScalar((arsenal.current === 0 ? 1 : 0.75) * (0.8 + Math.random() * 0.45) * (1 - 0.6 * ctx.player.aim));
       flash.visible = true;
       this.muzzleWorld(light.position);
-      light.intensity = 22;
+      light.intensity = 11;
     },
     muzzleWorld(out: THREE.Vector3): THREE.Vector3 {
       return out.copy(models[arsenal.current].muzzle).applyMatrix4(gun.matrixWorld);
