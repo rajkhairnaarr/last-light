@@ -1,0 +1,20 @@
+.ll-perf {
+  position: absolute;
+  top: calc(var(--sat, 0px) + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  /* Fixed box, so changing numbers never re-lays out anything else. */
+  width: min(420px, 70vw);
+  height: 14px;
+  contain: strict;
+  overflow: hidden;
+  white-space: nowrap;
+  text-align: center;
+  font: 10px/14px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  color: #b5a98a;
+  opacity: 0.75;
+  text-shadow: 0 1px 2px #0b1214;
+  pointer-events: none;
+}
+.ll-perf[hidden] { display: none; }

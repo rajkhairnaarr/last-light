@@ -1,0 +1,82 @@
+/* Plain combat HUD. Batch 3 restyles it: colours and weights are the variables below. */
+.hud {
+  --hud-ink: #b5a98a;
+  --hud-hit: #f4f1e8;
+  --hud-kill: #ff5a1e;
+  --hud-hurt: #d9481c;
+  --hud-shadow: rgba(8, 12, 14, 0.75);
+  --hud-line: 2px;
+  --hud-gap: 10px;
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  color: var(--hud-ink);
+  /* A tight dark edge: the deck and sky behind are as pale as the ink. */
+  text-shadow: 0 0 2px var(--hud-shadow), 0 0 4px var(--hud-shadow), 0 1px 2px var(--hud-shadow);
+  font-variant-numeric: tabular-nums;
+}
+.hud[hidden], .hud [hidden] { display: none; }
+.hud-centre { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+
+.hud-cross i { position: absolute; background: var(--hud-ink); box-shadow: 0 0 0 1px var(--hud-shadow); }
+.hud-cross i:nth-child(1), .hud-cross i:nth-child(2) { width: var(--hud-line); height: 7px; left: calc(var(--hud-line) / -2); }
+.hud-cross i:nth-child(3), .hud-cross i:nth-child(4) { height: var(--hud-line); width: 7px; top: calc(var(--hud-line) / -2); }
+.hud-cross i:nth-child(1) { bottom: var(--hud-gap); }
+.hud-cross i:nth-child(2) { top: var(--hud-gap); }
+.hud-cross i:nth-child(3) { right: var(--hud-gap); }
+.hud-cross i:nth-child(4) { left: var(--hud-gap); }
+.hud-cross b { position: absolute; width: 2px; height: 2px; left: -1px; top: -1px; background: var(--hud-ink); box-shadow: 0 0 0 1px var(--hud-shadow); }
+
+.hud-hit { position: absolute; left: -20px; top: -20px; width: 40px; height: 40px; fill: none; stroke: var(--hud-hit); stroke-width: 2.2; opacity: 0; filter: drop-shadow(0 0 1px var(--hud-shadow)); }
+.hud-hit .head { display: none; }
+.hud-hit.on { opacity: 1; }
+.hud-hit.headshot .head { display: inline; }
+.hud-hit.kill { stroke: var(--hud-kill); stroke-width: 3; scale: 1.25; }
+
+.hud-arc { position: absolute; left: -110px; top: -110px; width: 220px; height: 220px; fill: none; stroke-linecap: round; opacity: 0; }
+.hud-arc.hurt { stroke: var(--hud-hurt); stroke-width: 6; }
+.hud-arc.warn { stroke: var(--hud-ink); stroke-width: 3; stroke-dasharray: 7 7; }
+
+.hud-status {
+  position: absolute;
+  left: 50%;
+  /* Clear of the lowest 14 px, where a phone's home bar and rounded corners are. */
+  bottom: calc(var(--sab, 0px) + 16px);
+  translate: -50% 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+.hud-health { width: 120px; height: 4px; background: rgba(11, 18, 20, 0.55); }
+.hud-gun {
+  position: absolute;
+  right: calc(var(--sar, 0px) + 76px);
+  top: calc(var(--sat, 0px) + 10px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  padding: 1px 9px 3px;
+  border-radius: 9px;
+  /* The sky sits right behind this corner. */
+  background: rgba(11, 18, 20, 0.5);
+  white-space: nowrap;
+}
+.hud-health, .hud-reload { box-shadow: 0 0 0 1px var(--hud-shadow); }
+.hud-health i, .hud-reload i { display: block; width: 100%; height: 100%; background: var(--hud-ink); transform-origin: left; }
+.hud-health.low i { background: var(--hud-hurt); }
+.hud-ammo { display: flex; align-items: baseline; gap: 6px; }
+.hud-mag { font-size: 24px; font-weight: 600; min-width: 2ch; text-align: right; }
+.hud-ammo.low .hud-mag { color: var(--hud-kill); }
+.hud-reserve { font-size: 13px; opacity: 0.8; min-width: 3ch; }
+.hud-name { font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase; opacity: 0.7; }
+.hud-reload { width: 90px; height: 2px; background: rgba(11, 18, 20, 0.55); }
+.hud-reload.idle { visibility: hidden; }
+
+/* Peaceful flight: the view first. Everything comes back with the first shot or aim. */
+.hud-cross, .hud-gun, .ctl-btn, .ctl-stick { transition: opacity 0.6s; }
+.peaceful .hud-cross, .peaceful .hud-gun { opacity: 0 !important; }
+.peaceful .ctl-btn, .peaceful .ctl-stick { opacity: 0.14; }
+.peaceful .ctl-jump, .peaceful .ctl-crouch, .peaceful .ctl-stick { opacity: 0.32; }

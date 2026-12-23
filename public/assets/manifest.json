@@ -1,0 +1,89 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "id": "sky-dusk",
+      "type": "texture",
+      "url": "sky-dusk.f419ea6c.ktx2",
+      "bytes": 1965240,
+      "group": "first",
+      "texture": {
+        "colorSpace": "srgb",
+        "wrap": "repeat",
+        "anisotropy": 1
+      }
+    },
+    {
+      "id": "rock-cliff",
+      "type": "texture",
+      "url": "rock-cliff.3d7487fc.ktx2",
+      "bytes": 1266290,
+      "group": "first",
+      "texture": {
+        "colorSpace": "linear",
+        "wrap": "repeat",
+        "anisotropy": 1
+      }
+    },
+    {
+      "id": "rock-stone",
+      "type": "texture",
+      "url": "rock-stone.8bad6a08.ktx2",
+      "bytes": 1309650,
+      "group": "first",
+      "texture": {
+        "colorSpace": "linear",
+        "wrap": "repeat",
+        "anisotropy": 1
+      }
+    },
+    {
+      "id": "steel",
+      "type": "texture",
+      "url": "steel.1e03760e.ktx2",
+      "bytes": 1184955,
+      "group": "first",
+      "texture": {
+        "colorSpace": "linear",
+        "wrap": "repeat",
+        "anisotropy": 1
+      }
+    },
+    {
+      "id": "planks",
+      "type": "texture",
+      "url": "planks.34c3c6e8.ktx2",
+      "bytes": 1142501,
+      "group": "first",
+      "texture": {
+        "colorSpace": "linear",
+        "wrap": "repeat",
+        "anisotropy": 2
+      }
+    },
+    {
+      "id": "sand",
+      "type": "texture",
+      "url": "sand.77eaf8fd.ktx2",
+      "bytes": 1195826,
+      "group": "first",
+      "texture": {
+        "colorSpace": "linear",
+        "wrap": "repeat",
+        "anisotropy": 2
+      }
+    },
+    {
+      "id": "pebbles",
+      "type": "texture",
+      "url": "pebbles.8a0be22d.ktx2",
+      "bytes": 1336179,
+      "group": "first",
+      "texture": {
+        "colorSpace": "linear",
+        "wrap": "repeat",
+        "anisotropy": 1
+      }
+    }
+  ]
+}

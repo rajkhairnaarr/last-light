@@ -1,0 +1,222 @@
+{
+  "entries": [
+    {
+      "id": "sky-dusk",
+      "type": "texture",
+      "group": "first",
+      "sourceUrl": "https://polyhaven.com/a/kloppenheim_06_puresky",
+      "author": "Greg Zaal, Jarod Guest",
+      "licence": "CC0",
+      "inputs": [
+        {
+          "path": "sky/dusk.jpg"
+        }
+      ],
+      "texture": {
+        "maxSize": 4096,
+        "usage": "color",
+        "codec": "uastc",
+        "wrap": "repeat",
+        "anisotropy": 1
+      }
+    },
+    {
+      "id": "rock-cliff",
+      "type": "texture",
+      "group": "first",
+      "sourceUrl": "https://polyhaven.com/a/marble_cliff_01",
+      "author": "Amal Kumar",
+      "licence": "CC0",
+      "inputs": [
+        {
+          "path": "downloads/marble_cliff_01/marble_cliff_01_nor_gl_1k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/marble_cliff_01/marble_cliff_01_nor_gl_1k.jpg"
+        },
+        {
+          "path": "downloads/marble_cliff_01/marble_cliff_01_diff_1k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/marble_cliff_01/marble_cliff_01_diff_1k.jpg"
+        },
+        {
+          "path": "downloads/marble_cliff_01/marble_cliff_01_ao_1k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/marble_cliff_01/marble_cliff_01_ao_1k.jpg"
+        }
+      ],
+      "texture": {
+        "maxSize": 1024,
+        "pack": {
+          "r": "downloads/marble_cliff_01/marble_cliff_01_nor_gl_1k.jpg#r",
+          "g": "downloads/marble_cliff_01/marble_cliff_01_nor_gl_1k.jpg#g",
+          "b": "downloads/marble_cliff_01/marble_cliff_01_ao_1k.jpg#r",
+          "a": "downloads/marble_cliff_01/marble_cliff_01_diff_1k.jpg#g"
+        },
+        "wrap": "repeat",
+        "anisotropy": 1
+      }
+    },
+    {
+      "id": "rock-stone",
+      "type": "texture",
+      "group": "first",
+      "sourceUrl": "https://polyhaven.com/a/rock_boulder_dry",
+      "author": "Dimitrios Savva, Rico Cilliers",
+      "licence": "CC0",
+      "inputs": [
+        {
+          "path": "downloads/rock_boulder_dry/rock_boulder_dry_nor_gl_1k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_boulder_dry/rock_boulder_dry_nor_gl_1k.jpg"
+        },
+        {
+          "path": "downloads/rock_boulder_dry/rock_boulder_dry_diff_1k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_boulder_dry/rock_boulder_dry_diff_1k.jpg"
+        },
+        {
+          "path": "downloads/rock_boulder_dry/rock_boulder_dry_ao_1k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_boulder_dry/rock_boulder_dry_ao_1k.jpg"
+        }
+      ],
+      "texture": {
+        "maxSize": 1024,
+        "pack": {
+          "r": "downloads/rock_boulder_dry/rock_boulder_dry_nor_gl_1k.jpg#r",
+          "g": "downloads/rock_boulder_dry/rock_boulder_dry_nor_gl_1k.jpg#g",
+          "b": "downloads/rock_boulder_dry/rock_boulder_dry_ao_1k.jpg#r",
+          "a": "downloads/rock_boulder_dry/rock_boulder_dry_diff_1k.jpg#g"
+        },
+        "wrap": "repeat",
+        "anisotropy": 1
+      }
+    },
+    {
+      "id": "steel",
+      "type": "texture",
+      "group": "first",
+      "sourceUrl": "https://polyhaven.com/a/rusty_metal_04",
+      "author": "Amal Kumar",
+      "licence": "CC0",
+      "inputs": [
+        {
+          "path": "downloads/rusty_metal_04/rusty_metal_04_nor_gl_1k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rusty_metal_04/rusty_metal_04_nor_gl_1k.jpg"
+        },
+        {
+          "path": "downloads/rusty_metal_04/rusty_metal_04_diff_1k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rusty_metal_04/rusty_metal_04_diff_1k.jpg"
+        },
+        {
+          "path": "downloads/rusty_metal_04/rusty_metal_04_ao_1k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rusty_metal_04/rusty_metal_04_ao_1k.jpg"
+        }
+      ],
+      "texture": {
+        "maxSize": 1024,
+        "pack": {
+          "r": "downloads/rusty_metal_04/rusty_metal_04_nor_gl_1k.jpg#r",
+          "g": "downloads/rusty_metal_04/rusty_metal_04_nor_gl_1k.jpg#g",
+          "b": "downloads/rusty_metal_04/rusty_metal_04_ao_1k.jpg#r",
+          "a": "downloads/rusty_metal_04/rusty_metal_04_diff_1k.jpg#g"
+        },
+        "wrap": "repeat",
+        "anisotropy": 1
+      }
+    },
+    {
+      "id": "planks",
+      "type": "texture",
+      "group": "first",
+      "sourceUrl": "https://polyhaven.com/a/weathered_planks",
+      "author": "Dario Barresi, Dimitrios Savva",
+      "licence": "CC0",
+      "inputs": [
+        {
+          "path": "downloads/weathered_planks/weathered_planks_nor_gl_1k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/weathered_planks/weathered_planks_nor_gl_1k.jpg"
+        },
+        {
+          "path": "downloads/weathered_planks/weathered_planks_diff_1k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/weathered_planks/weathered_planks_diff_1k.jpg"
+        },
+        {
+          "path": "downloads/weathered_planks/weathered_planks_ao_1k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/weathered_planks/weathered_planks_ao_1k.jpg"
+        }
+      ],
+      "texture": {
+        "maxSize": 1024,
+        "pack": {
+          "r": "downloads/weathered_planks/weathered_planks_nor_gl_1k.jpg#r",
+          "g": "downloads/weathered_planks/weathered_planks_nor_gl_1k.jpg#g",
+          "b": "downloads/weathered_planks/weathered_planks_ao_1k.jpg#r",
+          "a": "downloads/weathered_planks/weathered_planks_diff_1k.jpg#g"
+        },
+        "wrap": "repeat",
+        "anisotropy": 2
+      }
+    },
+    {
+      "id": "sand",
+      "type": "texture",
+      "group": "first",
+      "sourceUrl": "https://polyhaven.com/a/aerial_beach_01",
+      "author": "Rob Tuytel",
+      "licence": "CC0",
+      "inputs": [
+        {
+          "path": "downloads/aerial_beach_01/aerial_beach_01_nor_gl_1k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/aerial_beach_01/aerial_beach_01_nor_gl_1k.jpg"
+        },
+        {
+          "path": "downloads/aerial_beach_01/aerial_beach_01_diff_1k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/aerial_beach_01/aerial_beach_01_diff_1k.jpg"
+        },
+        {
+          "path": "downloads/aerial_beach_01/aerial_beach_01_ao_1k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/aerial_beach_01/aerial_beach_01_ao_1k.jpg"
+        }
+      ],
+      "texture": {
+        "maxSize": 1024,
+        "pack": {
+          "r": "downloads/aerial_beach_01/aerial_beach_01_nor_gl_1k.jpg#r",
+          "g": "downloads/aerial_beach_01/aerial_beach_01_nor_gl_1k.jpg#g",
+          "b": "downloads/aerial_beach_01/aerial_beach_01_ao_1k.jpg#r",
+          "a": "downloads/aerial_beach_01/aerial_beach_01_diff_1k.jpg#g"
+        },
+        "wrap": "repeat",
+        "anisotropy": 2
+      }
+    },
+    {
+      "id": "pebbles",
+      "type": "texture",
+      "group": "first",
+      "sourceUrl": "https://polyhaven.com/a/ganges_river_pebbles",
+      "author": "Amal Kumar",
+      "licence": "CC0",
+      "inputs": [
+        {
+          "path": "downloads/ganges_river_pebbles/ganges_river_pebbles_nor_gl_1k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/ganges_river_pebbles/ganges_river_pebbles_nor_gl_1k.jpg"
+        },
+        {
+          "path": "downloads/ganges_river_pebbles/ganges_river_pebbles_diff_1k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/ganges_river_pebbles/ganges_river_pebbles_diff_1k.jpg"
+        },
+        {
+          "path": "downloads/ganges_river_pebbles/ganges_river_pebbles_ao_1k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/ganges_river_pebbles/ganges_river_pebbles_ao_1k.jpg"
+        }
+      ],
+      "texture": {
+        "maxSize": 1024,
+        "pack": {
+          "r": "downloads/ganges_river_pebbles/ganges_river_pebbles_nor_gl_1k.jpg#r",
+          "g": "downloads/ganges_river_pebbles/ganges_river_pebbles_nor_gl_1k.jpg#g",
+          "b": "downloads/ganges_river_pebbles/ganges_river_pebbles_ao_1k.jpg#r",
+          "a": "downloads/ganges_river_pebbles/ganges_river_pebbles_diff_1k.jpg#g"
+        },
+        "wrap": "repeat",
+        "anisotropy": 1
+      }
+    }
+  ]
+}

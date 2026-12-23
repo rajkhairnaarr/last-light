@@ -1,0 +1,21 @@
+# B1-C Asset pipeline, loading, quality scaling, fps counter — builder
+
+**Goal.** Assets go from downloaded CC0 source to small phone-ready files with one command; the game loads them with honest progress; resolution scales itself to hold frame rate.
+
+**You own:** `src/assets/**`, `src/quality/**`, `src/ui/loadingScreen.ts`, `src/ui/perfOverlay.ts` (and their .css), `tools/assets/**`, `assets-src/**`, `public/**`, `CREDITS.md`, `tests/unit/{assets,quality}*.test.ts`.
+**Do not touch:** anything else. Keep all existing export signatures.
+
+**Build**
+1. `npm run assets` (`tools/assets/build.mjs`): reads `assets-src/manifest.json`, writes `public/assets/` and `public/assets/manifest.json` (id, type, url, bytes, group, texture settings). Textures to KTX2 with mipmaps (ETC1S for colour, UASTC for normals; `ktx2-encoder` is installed; the KTX-Software binary from its GitHub release is a fallback), a max size per entry, channel packing (AO/roughness/metalness into one). Models: GLB via gltf-transform with dedup, prune, weld, simplify option, meshopt. Audio: ffmpeg to small mono .m4a or .mp3 that iOS decodes. Incremental by hash. Prints a size table and fails above 25 MB for group `first`.
+2. Licence gate: every entry needs source URL, author and licence; the build regenerates `CREDITS.md` and fails on missing or non-CC0 entries unless flagged with a reason. Credit the Three.js and three-mesh-bvh MIT licences too.
+3. Downloads: `tools/assets/fetch.mjs` gets URLs in the manifest to `assets-src/downloads/` with checksum. If a host is blocked it prints exactly which file, from which page, and the exact path to put it, and exits non-zero. Never substitutes. Right now Poly Haven, ambientCG and Quaternius ARE blocked on this machine: do not try to reach them or work around it. Prove the pipeline with inputs you generate yourself, in `tests` or `tools/assets/fixtures`, not in the shipped game. The shipped manifest may be empty, and the game must run with it empty or missing.
+4. AssetStore: KTX2Loader (transcoder files copied from three into `public/`, loaded relatively), GLTFLoader with meshopt, byte-accurate progress across parallel downloads, retry twice, readable errors, repeated loads cached, `dispose`. Load loaders lazily if nothing needs them. Uses relative URLs. The basis worker is created from a blob; if that fails in a sandbox, give a clear error.
+5. Loading screen: title, thin progress line, label, fail state with a Retry button, safe areas. Quiet and cinematic: #0B1214 ground, #B5A98A text, one #D9481C line. No spinner. The progress never goes backwards. In `?shot`, `done()` resolves immediately.
+6. Quality: starting tier from cheap signals (cores, memory, renderer string, screen) with caps on pixels per tier (low about 0.6 MP, medium 1.1 MP, high 1.8 MP backing; expressed through `pixelScale`). Auto scaling: moving 90th percentile of frame time over about a second, steps down quickly, up slowly with hysteresis so it never oscillates, ignores tab switches and hitches over 250 ms, floor 0.6 CSS scale, emits `quality`. Tier drops only after scale bottoms out for several seconds; never changes tier upward by itself. `settings.quality` overrides live; `params.quality` disables auto. Handles 120 Hz and 30 Hz (iOS Low Power Mode) displays: 30 fps from a capped display must not collapse the resolution.
+7. Fps overlay: small text at the top centre inside the safe area: fps, 1% low, ms, render scale, tier, draw calls and triangles (via `renderer.info`). Updates 2x per second, no layout thrash, follows `settings.showFps`, hidden in `?shot`.
+8. PWA: complete manifest, icons drawn by script (192, 512, maskable, apple-touch 180), `public/sw.js` that caches the shell and assets by build version. Export `registerServiceWorker()` in `src/assets/pwa.ts`, silent no-op in dev, in iframes and where unavailable. The lead wires it.
+
+**Test**
+- Unit: scaling controller with simulated traces (steady 60, steady 40, capped 30, 120 Hz, spikes, tab switch): assert convergence and no oscillation. Progress arithmetic. Licence gate.
+- Playwright on port **4103** only: a fixture KTX2 texture and GLB load and render; missing file shows the fail state and Retry works.
+- `npm run build`, `npm test`.

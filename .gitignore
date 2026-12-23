@@ -1,0 +1,11 @@
+node_modules
+dist
+dist-link
+shots
+.claude/worktrees
+.npm
+.cache
+.config
+.claude.json*
+assets-src/downloads
+*.log

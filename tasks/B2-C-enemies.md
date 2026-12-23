@@ -1,0 +1,18 @@
+# B2-C Enemy AI — builder
+
+**Goal.** Enemies that feel alive and fair. Never cheap, always readable on a 6-inch screen.
+
+**You own:** `src/enemies/**`, `tests/unit/enem*.test.ts`, `tools/visual/enemies-e2e.mjs`.
+**Do not touch:** level, render, weapons, player, input, ui, core.
+
+**Build**
+1. **Navigation.** Build a walkable graph from `ctx.level` colliders at load (grid sampled with collision rays and capsule checks, off a budget so load grows by under 300 ms, or sliced over frames). A* with path smoothing. Works on ship, gangways, dock, shore and stairs. The `water` collider is not ground. Enemies never walk through walls, props or each other, never get stuck for more than 2 s, never fall into the sea.
+2. **Senses.** Sight cone with distance and light falloff, line of sight, hearing of `weapon:fire` and sprinting footsteps, group alert with a short delay. A last known position: they search it, they do not know where the player is through walls.
+3. **Behaviour** (small explicit state machine): patrol, suspicious, take cover (score CoverPoints by protection from the player, distance, not taken by another), peek and fire in bursts, reposition, flank (at most one at a time, by a path outside the player's view), search, return. Crouch cover is used crouched. Hit reactions: flinch, stagger on a heavy hit, run to cover when hurt. Death falls away from the shot, body fades after 6 s.
+4. **Fair shooting.** Reaction time 0.5-0.9 s from first sight, first burst always near-misses, accuracy falls with distance, player speed and time since seen, and when the player is aiming at someone else. Rays from the muzzle against `ctx.collision`: never through walls. At most 2 shoot at once (attack tokens). An enemy outside the view emits `enemy:warn` at least 0.7 s before firing. Damage through `ctx.player.hurt` about 6-9 a hit. Emit `weapon:fire` (byPlayer false, with `end`) and `impact`.
+5. **At most 5 active.** Think at 10 Hz staggered, move at 60 Hz. No per-frame allocation, all bodies pooled at load.
+6. **EnemiesApi / TargetProvider:** chest and head volumes that follow the pose, `raycast`, `damage` with `enemy:hit`, `spawn`, `clear`, `aliveCount`.
+7. **Placeholder body** in `src/enemies/body.ts`, replaceable in Batch 3: 1.8 m soldier in the spirit of `src/level/standins.ts` (read it, do not import its private parts), rigid parts posed by code: walk, run, crouch, aim, fire, flinch, fall. Feet do not slide noticeably. Dark body, small burning orange markings (visor, shoulders, back). Shadows on. Under 9k triangles and at most 10 draw calls for all five together (instance the parts).
+8. **Temporary director** in one file `src/enemies/tempDirector.ts` (waves come in Batch 3): when the player enters an area, bring 3-4 enemies there from `enemySpawns` that the player cannot see, on patrol routes; the next group only when the player reaches the next area or 12 s after all are dead. None within 15 m or in view. Nobody in `?shot`, in the test room or before phase `playing`. Hide the level's `standins` group whenever phase is `playing` and not `?shot`; keep it for shots and the menu.
+
+**Test.** Unit with a fake CollisionWorld and small real levels: path never crosses a wall, cover choice, tokens at most 2, warning before off-screen fire, no damage through walls, `raycast` head and chest. e2e on port **4103**, `?menu=0&q=low`: 3 simulated minutes with a scripted player in every area, assert no enemy inside geometry or water, none stuck, at most 5, nothing thrown, heap steady. Stub `player.hurt` if B2-B is not merged. Look at screenshots of each pose and of a fight in each area at 844x390.

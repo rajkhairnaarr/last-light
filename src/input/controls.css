@@ -1,0 +1,74 @@
+/* Touch controls. visual-artist restyles from here: colours and weights are the variables below. */
+.ctl-root {
+  --ctl-ink: #b5a98a;
+  --ctl-fill: rgba(11, 18, 20, 0.5);
+  --ctl-fill-on: rgba(181, 169, 138, 0.42);
+  --ctl-ring: rgba(181, 169, 138, 0.8);
+  --ctl-accent: #d9481c;
+  --ctl-line: 1.5px;
+  --ctl-opacity: 0.55;
+  position: fixed;
+  inset: 0;
+  pointer-events: auto;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.ctl-root[hidden], .ctl-screen[hidden] { display: none; }
+.ctl-btn, .ctl-stick {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  opacity: var(--ctl-opacity);
+}
+.ctl-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  border: var(--ctl-line) solid var(--ctl-ring);
+  background: var(--ctl-fill);
+  color: var(--ctl-ink);
+}
+.ctl-swap { border-radius: 12px; }
+.ctl-btn svg { width: 56%; height: 56%; }
+.ctl-swap svg { width: 78%; height: 70%; }
+.ctl-btn svg, .ctl-screen svg { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.ctl-btn svg .fill { fill: currentColor; stroke-width: 1; }
+.ctl-btn.down { background: var(--ctl-fill-on); opacity: min(1, calc(var(--ctl-opacity) + 0.3)); scale: 0.93; }
+.ctl-btn.on {
+  background: var(--ctl-ink);
+  border-color: var(--ctl-ink);
+  color: #0b1214;
+  opacity: min(1, calc(var(--ctl-opacity) + 0.3));
+}
+.ctl-stick { width: 112px; height: 112px; margin: -56px 0 0 -56px; border-radius: 50%; border: var(--ctl-line) solid var(--ctl-ring); background: var(--ctl-fill); }
+.ctl-stick.idle { opacity: calc(var(--ctl-opacity) * 0.55); }
+.ctl-knob { position: absolute; left: 50%; top: 50%; width: 46%; height: 46%; margin: -23% 0 0 -23%; border-radius: 50%; background: var(--ctl-fill-on); border: var(--ctl-line) solid var(--ctl-ink); }
+.ctl-run { position: absolute; left: 50%; bottom: 100%; translate: -50% -28px; width: 34px; height: 34px; padding: 4px; border-radius: 50%; background: var(--ctl-fill); color: var(--ctl-ink); opacity: 0.5; }
+.ctl-run svg { display: block; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.ctl-stick.sprint { border-color: var(--ctl-accent); opacity: min(1, calc(var(--ctl-opacity) + 0.35)); }
+.ctl-stick.sprint .ctl-knob { background: var(--ctl-accent); border-color: var(--ctl-accent); }
+.ctl-stick.sprint .ctl-run { color: var(--ctl-accent); opacity: 1; }
+
+.ctl-screen {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+  touch-action: none;
+  background: rgba(11, 18, 20, 0.72);
+  color: #b5a98a;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  z-index: 20;
+}
+.ctl-screen strong { font-size: 22px; font-weight: 600; }
+.ctl-rotate { background: #0b1214; z-index: 30; }
+.ctl-rotate svg { width: 84px; height: 84px; }
