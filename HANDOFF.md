@@ -9,6 +9,7 @@ The game is complete from start to finish, without sound (the user's choice). Me
 - **Free roam**: `src/game/roam.ts`, flag `ctx.run.roam`. No objectives, damage or saving; robots ignore the player until fired on. Check: `node tools/visual/roam-e2e.mjs`.
 - **Temple in the sky**: `src/level/temple.ts` (place it with `TEMPLE`; its sun ring frames the real sun, so keep `yaw` near the sun azimuth), flames in `src/render/fire.ts`. The ring is the **quantum furnace** (`src/render/furnace.ts`): wakes when the player is near, and flying through it calls `player.fling`. No robots or pickups up there. Check: `node tools/visual/temple-e2e.mjs`, pictures: `node tools/visual/look.mjs temple`.
 - **Robots**: `src/enemies/body.ts` look, `brain.ts` behaviour (armoured ones walk and never hide), `rescue.ts` moves a stuck one, only while unseen.
+- **Sword**: the weapon. `src/weapons/createSword.ts` (target choice, charge, cut; numbers in `SWORD`), `player.charge` in `createPlayer.ts`, look in `src/weapons/view/{sword,swordView}.ts`. Waves in `waveData.ts` are sized for it. The guns remain behind `?guns`.
 - **Guns**: `src/weapons/view/{parts,rifle,pistol}.ts`, all built in code. Surfaces (steel, wood, cloth, skin, rain) are in `GUN_SURFACE`.
 - **Rock and decks**: `src/render/relief.ts`. Rock is projected from the world's sides, never from UVs. Cliff shapes are in `src/level/canyon.ts`.
 
@@ -28,7 +29,7 @@ The game is complete from start to finish, without sound (the user's choice). Me
 ## Checking it
 - `npx tsc --noEmit`, `npx vitest run`, `npm run build:link`.
 - `node tools/visual/playthrough.mjs [--die] [--pictures] [--skill low] [--port 4191]`: a bot plays the built game from start to Play again.
-- `node tools/visual/look.mjs robots|guns|deck|rock|leave`: pictures for judging the art, in `shots/look/`.
+- `node tools/visual/look.mjs sword|robots|guns|deck|rock|leave`: pictures for judging the art, in `shots/look/`.
 
 ## Technical notes
 - The artifact host serves only .webp .js .json .wasm .png .css .html. No .glb, .ktx2 or audio; `tools/link-build.mjs` throws on models on purpose. Robots and weapons built in code avoid this.

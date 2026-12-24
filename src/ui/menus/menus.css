@@ -113,6 +113,9 @@
   .menu-title .menu-btn:not(.primary):hover { border-left-color: #e9ddbd; }
   .menu-title .menu-btn.primary:hover { background: linear-gradient(90deg, rgba(230, 85, 36, 0.75), transparent); }
 }
+@media (max-height: 330px) {
+  .menu-title h1 { margin-bottom: 2px; font-size: 32px; }
+}
 @media (min-height: 600px) {
   .menu-column { --row: 58px; --wide: 290px; }
   .menu-title h1 { margin-bottom: 26px; }

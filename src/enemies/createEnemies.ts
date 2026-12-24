@@ -29,7 +29,7 @@ export function createEnemies(ctx: GameContext, random: () => number = Math.rand
   let navigation: Nav | null = null;
   const agents: Agent[] = Array.from({ length: RULES.maxActive }, (_, i) => createAgent(i));
   const world: World = {
-    ctx, agents, shooters: new Tokens(3), flankers: new Tokens(1), clock: 0, highHitAt: 0, provokedAt: -99, peace: 0, aim: 1, danger: 1, maxShooters: RULES.maxShooters, random,
+    ctx, agents, shooters: new Tokens(5), flankers: new Tokens(1), clock: 0, highHitAt: 0, provokedAt: -99, peace: 0, aim: 1, danger: 1, maxShooters: RULES.maxShooters, random,
     search: new Searcher({ flankCost, worthIt, arrived }),
     get nav() { return (navigation ??= new Nav(ctx.level)); },
   };
@@ -52,7 +52,7 @@ export function createEnemies(ctx: GameContext, random: () => number = Math.rand
   let wanted = false;
 
   /**
-   * -1 when five are active, when there is no floor at `at`, or while the walkable graph is still
+   * -1 when all are active, when there is no floor at `at`, or while the walkable graph is still
    * being built (see navReady; a second or so from the start): nothing is queued, ask again.
    * Building it on the spot would freeze the game.
    */

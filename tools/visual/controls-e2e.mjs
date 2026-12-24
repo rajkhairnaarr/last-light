@@ -88,7 +88,8 @@ try {
   check(!(await page.$('.hud-gun, .hud-ammo')), 'no ammunition block');
   await down(1, fire.x, fire.y); await up(1);
   await sim(0.3);
-  check((await page.evaluate(() => window.__swings)) === 1, 'a tap swings once');
+  const once = await page.evaluate(() => window.__swings);
+  check(once === 1, 'a tap swings once', String(once));
   // Where aim, reload and swap used to be: nothing is held, the view is free to look from there.
   for (const [x, y] of [[714, 176], [616, 344], [608, 260]]) { await down(1, x, y); check(!(await read(page)).aim, `no hit area at ${x},${y}`); await up(1); }
   const n = await page.evaluate(() => window.__swings);

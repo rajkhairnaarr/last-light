@@ -248,7 +248,8 @@ try {
     if (s.stage === 'fight' && s.wave > wavePictured && s.live.length) { wavePictured = s.wave; await picture(`wave${s.wave}`); }
     if (!killed && s.wave === 2 && s.stage === 'fight') {
       killed = true;
-      await page.evaluate(() => window.__game.ctx.player.hurt(500, window.__game.ctx.player.position));
+      // Nothing hurts during a charge: wait for a moment when it can.
+      for (let i = 0; i < 100 && !(await page.evaluate(() => { const p = window.__game.ctx.player; p.hurt(500, p.position); return !p.alive; })); i++) await page.evaluate(() => window.__run(0.1));
       const d = await page.evaluate(() => window.__run(1));
       await picture('dead');
       if (d.phase !== 'dead') throw new Error(`expected a death, got ${d.phase}`);

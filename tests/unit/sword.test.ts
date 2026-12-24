@@ -296,7 +296,7 @@ describe('the sword', () => {
     expect([main.alive, beside.alive, back.alive, away.alive]).toEqual([false, false, true, true]);
   });
 
-  it('gives 15 health for each kill, up to the maximum', () => {
+  it('gives health back for each kill, up to the maximum', () => {
     const t = setup([robot(0, 0, -2.4), robot(1, 0, -2.2)]);
     t.player.health = 50;
     t.tap();

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 /** The fairness numbers, as plain functions so they can be tested. */
 export const RULES = {
-  maxActive: 5,
+  maxActive: 9,
   maxShooters: 2,
   health: 100,
   /** The armoured ones only ever walk. */

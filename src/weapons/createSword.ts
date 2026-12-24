@@ -29,7 +29,9 @@ export const SWORD = {
   buffer: 0.15,
   /** A swing at nothing in the air carries the player this far. */
   surge: 12, surgeSpeed: 45,
-  heal: 15,
+  heal: 8,
+  /** How fast the view comes round to whoever is being charged, per second. */
+  turn: 7,
   /** More than any robot has. */
   damage: 10_000,
   spread: 0.012,
@@ -166,6 +168,17 @@ export function createSword(ctx: GameContext): { api: WeaponsApi; aimAssist: Sys
     const left = distance - SWORD.stopShort;
     if (distance > 1e-4) along.divideScalar(distance);
     ctx.player.charge?.(along, SWORD.chargeSpeed, left > 0.02 ? left / SWORD.chargeSpeed : 0);
+  }
+
+  /** The view follows the charge, so whoever is cut is in the middle of it. */
+  function face(dt: number): void {
+    const p = ctx.player, k = 1 - Math.exp(-SWORD.turn * dt);
+    if (!live()) return;
+    to.subVectors(mark.view!.chest, eye);
+    const flat = Math.hypot(to.x, to.z);
+    if (flat < 1) return;
+    p.yaw += (THREE.MathUtils.euclideanModulo(Math.atan2(-to.x, -to.z) - p.yaw + Math.PI, Math.PI * 2) - Math.PI) * k;
+    p.pitch += (THREE.MathUtils.clamp(Math.atan2(to.y, flat), -1.2, 1.2) - p.pitch) * k;
   }
 
   function swing(): void {
@@ -323,7 +336,10 @@ export function createSword(ctx: GameContext): { api: WeaponsApi; aimAssist: Sys
       cooldown = Math.max(0, cooldown - dt);
       if (mode === Mode.Charge) {
         // Over when the player says so: there, or stopped by something.
-        if (ctx.player.charging && mark.view && (timer += dt) < SWORD.maxCharge) steer();
+        if (ctx.player.charging && mark.view && (timer += dt) < SWORD.maxCharge) {
+          steer();
+          face(dt);
+        }
         if (!ctx.player.charging || timer >= SWORD.maxCharge) land();
       } else if (mode === Mode.Cut && (timer -= dt) <= 1e-6) land();
       tryStart();

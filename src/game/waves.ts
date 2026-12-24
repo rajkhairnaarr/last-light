@@ -16,7 +16,7 @@ export const PACE = {
   /** After this long without a hidden place to come from, they come in plain sight, further off. */
   patience: 2.5, openDistance: 20,
   /** Between two arrivals. */
-  gap: 0.9,
+  gap: 0.45,
   /** This long without a shot exchanged, this few left: they come for the player, and are told again every so often. */
   quiet: 25, stragglers: 2, again: 5,
 } as const;
@@ -136,7 +136,7 @@ export function createWaves(ctx: GameContext, host: WaveHost, random: () => numb
     run.left = 0;
     sent = waiting = 0;
     nextAt = clock + 4;
-    host.tune(1.2, 2, 1.8);
+    host.tune(1.8, 4, 3.4);
     run.area.copy(ctx.level.extraction.position).y += 2;
     say('Reach the boat', 'The TERN will not wait long. Follow the marker.');
   }

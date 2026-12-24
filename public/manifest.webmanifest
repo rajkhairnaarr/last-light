@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Last Light",
   "short_name": "Last Light",
-  "description": "A dusk first-person shooter in a sea canyon.",
+  "description": "A dusk first-person action game in a sea canyon.",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",

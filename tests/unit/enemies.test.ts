@@ -12,6 +12,7 @@ import { startFlank } from '../../src/enemies/brain';
 import { createEnemies } from '../../src/enemies/createEnemies';
 import { goTo, moveAgent, reachable, stepFeet, vantage } from '../../src/enemies/move';
 import { Nav, createPath } from '../../src/enemies/nav';
+import { WAVES } from '../../src/game/waveData';
 import { RULES, Tokens, hitChance, inView } from '../../src/enemies/rules';
 import { Colliders } from '../../src/level/geo';
 import { createLevel } from '../../src/level/createLevel';
@@ -208,7 +209,7 @@ describe('enemy navigation on the real level', () => {
     expect(most).toBeLessThanOrEqual(RULES.maxActive);
     expect(off).toBe(0);
     expect(stuck).toBe(0);
-    expect(g.player.hurts.every((h) => h >= RULES.damageMin && h <= Math.round(RULES.damageMax * 1.35))).toBe(true);
+    expect(g.player.hurts.every((h) => h >= RULES.damageMin && h <= Math.round(RULES.damageMax * (0.75 + 0.25 * Math.max(...WAVES.map((w) => w.danger)))))).toBe(true);
   }, 120000);
 });
 
@@ -331,13 +332,13 @@ describe('targets', () => {
     expect(v.head.y - v.chest.y).toBeGreaterThan(0.2);
   });
 
-  it('flinches, dies, falls away from the shot, fades after 6 s, and the pool stays at five', () => {
+  it('flinches, dies, falls away from the shot, fades after 6 s, and the pool never grows', () => {
     const g = game(room());
     const events: boolean[] = [];
     g.events.on('enemy:hit', (e) => events.push(e.killed));
-    const ids = [-8, -4, 0, 4, 8, 12].map((x) => spawnAt(g, x, -8, Math.PI, false));
-    expect(ids.filter((i) => i > 0)).toHaveLength(5);
-    expect(ids[5]).toBe(-1);
+    const ids = Array.from({ length: RULES.maxActive + 1 }, (_, i) => spawnAt(g, -9 + i * 2, -8, Math.PI, false));
+    expect(ids.filter((i) => i > 0)).toHaveLength(RULES.maxActive);
+    expect(ids[RULES.maxActive]).toBe(-1);
     g.run(0.5);
     const a = g.world.agents[0];
     g.api.damage(a.id, 26, false, a.points.chest, V(0, 0, -1));
@@ -346,7 +347,7 @@ describe('targets', () => {
     g.api.damage(a.id, 90, false, a.points.chest, V(0, 0, -1));
     g.run(1);
     expect(events).toEqual([false, true]);
-    expect(g.api.aliveCount).toBe(4);
+    expect(g.api.aliveCount).toBe(RULES.maxActive - 1);
     expect(a.points.head.z).toBeLessThan(z - 0.8);
     expect(a.points.head.y).toBeLessThan(1.6);
     g.run(4.5);
@@ -864,7 +865,7 @@ describe('search queue', () => {
   it('answers five enemies asking at once within a quarter second, one at a time', () => {
     const g = five();
     const goals = [V(19, 1.6, 16.6), V(-4.6, 3.2, -19.4), V(19, 1.6, -4), V(18, 1.5, -55), V(29.3, 1.6, 6.8)];
-    g.world.agents.forEach((a, i) => g.world.search.ask(a, 'go', goals[i]));
+    g.world.agents.slice(0, 5).forEach((a, i) => g.world.search.ask(a, 'go', goals[i]));
     let steps = 0;
     while (g.world.agents.some((a) => a.want.kind !== null)) {
       g.world.search.step(g.world);
@@ -873,7 +874,7 @@ describe('search queue', () => {
     }
     console.log(`five long paths at once: ${steps} steps (${((steps / 60) * 1000).toFixed(0)} ms)`);
     expect(steps).toBeLessThanOrEqual(15);
-    expect(g.world.agents.every((a) => a.moving)).toBe(true);
+    expect(g.world.agents.slice(0, 5).every((a) => a.moving)).toBe(true);
   });
 
   it('drops an order on death, on clear and when the goal changes', () => {
