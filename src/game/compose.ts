@@ -16,6 +16,7 @@ import { createCollisionWorld } from '../physics/createCollisionWorld';
 import { createPlayer } from '../player/createPlayer';
 import { createQuality } from '../quality/createQuality';
 import { createPipeline } from '../render/createPipeline';
+import { createSword } from '../weapons/createSword';
 import { createWeapons } from '../weapons/createWeapons';
 import { createMenus } from '../ui/menus/createMenus';
 import type { LoadingScreen } from '../ui/loadingScreen';
@@ -64,7 +65,7 @@ export async function compose(canvas: HTMLCanvasElement, ui: HTMLElement, loadin
   const enemies = createEnemies(ctx);
   ctx.enemies = enemies.api;
   ctx.targets.push(enemies.api);
-  const weapons = createWeapons(ctx);
+  const weapons = (params.guns ? createWeapons : createSword)(ctx);
   ctx.weapons = weapons.api;
   ctx.pipeline = createPipeline(ctx);
   const menus = createMenus(ctx);

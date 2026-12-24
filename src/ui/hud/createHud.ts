@@ -17,7 +17,7 @@ export function bearing(yaw: number, dx: number, dz: number): number {
   return Math.atan2(right, ahead);
 }
 
-/** Crosshair, ammo, health, hit marker and direction arcs, in plain DOM over the canvas. */
+/** Crosshair, ammo (guns only), health, hit marker and direction arcs, in plain DOM over the canvas. */
 export function createHud(ctx: GameContext, weapons: WeaponsApi) {
   const root = document.createElement('div');
   root.className = 'hud';
@@ -51,6 +51,9 @@ export function createHud(ctx: GameContext, weapons: WeaponsApi) {
   const reserve = q<HTMLElement>('.hud-reserve');
   const name = q<HTMLElement>('.hud-name');
   const corner = q<HTMLElement>('.hud-gun');
+  // A sword holds no rounds.
+  const blade = !!weapons.blade;
+  if (blade) corner.remove();
   /** The pause button may have grown or moved: keep the ammo to the left of it. */
   let stale = true;
   const moved = () => { stale = true; };
@@ -161,26 +164,7 @@ export function createHud(ctx: GameContext, weapons: WeaponsApi) {
     }
   }
 
-  function update(dt: number): void {
-    const player = ctx.player;
-    runHud?.update(dt);
-    const camera = ctx.camera;
-    if (stale && !root.hidden) clearOfPause();
-
-    const half = Math.tan((camera.fov * Math.PI) / 360);
-    const pixels = Math.round((Math.tan(weapons.spread) / half) * (window.innerHeight / 2)) + 3;
-    if (pixels !== gap) {
-      gap = pixels;
-      cross.style.setProperty('--hud-gap', `${pixels}px`);
-    }
-    const opacity = player.sprinting ? 0 : Math.round((1 - player.aim) * 10) / 10;
-    if (opacity !== fade) {
-      fade = opacity;
-      cross.style.opacity = String(opacity);
-    }
-
-    if (hitLeft > 0 && (hitLeft -= dt) <= 0) hit.classList.remove('on');
-
+  function updateAmmo(): void {
     const index = weapons.current;
     const weapon = weapons.list[index];
     if (index !== shownWeapon) {
@@ -203,6 +187,29 @@ export function createHud(ctx: GameContext, weapons: WeaponsApi) {
       reload.classList.toggle('idle', progress < 0);
       reloadFill.style.scale = `${Math.max(0, progress)} 1`;
     }
+  }
+
+  function update(dt: number): void {
+    const player = ctx.player;
+    runHud?.update(dt);
+    const camera = ctx.camera;
+    if (stale && !blade && !root.hidden) clearOfPause();
+
+    const half = Math.tan((camera.fov * Math.PI) / 360);
+    const pixels = Math.round((Math.tan(weapons.spread) / half) * (window.innerHeight / 2)) + 3;
+    if (pixels !== gap) {
+      gap = pixels;
+      cross.style.setProperty('--hud-gap', `${pixels}px`);
+    }
+    const opacity = player.sprinting ? 0 : Math.round((1 - player.aim) * 10) / 10;
+    if (opacity !== fade) {
+      fade = opacity;
+      cross.style.opacity = String(opacity);
+    }
+
+    if (hitLeft > 0 && (hitLeft -= dt) <= 0) hit.classList.remove('on');
+
+    if (!blade) updateAmmo();
     const hp = Math.ceil(player.health);
     if (hp !== shownHealth) {
       shownHealth = hp;

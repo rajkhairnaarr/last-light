@@ -1,6 +1,6 @@
 import type { GameContext, InputState, System } from '../core/types';
 import { createGyroMapper, gyroStatus } from './gyro';
-import { ICONS } from './icons';
+import { ICONS, SWORD_ICON } from './icons';
 import { createInsetProbe } from './insets';
 import { createInputState } from './inputState';
 
@@ -40,6 +40,8 @@ export function createInput(ctx: Omit<GameContext, 'input'>): { state: InputStat
 
   let portrait = false;
   let scale = 1;
+  /** The fire button shows the sword. */
+  let sword = false;
   let restX = 0;
   let restY = 0;
 
@@ -48,7 +50,17 @@ export function createInput(ctx: Omit<GameContext, 'input'>): { state: InputStat
     const h = window.innerHeight;
     const insets = probe.read();
     const s = ctx.settings.values;
-    const { buttons, stick: rest } = layoutControls(w, h, insets, s);
+    // The weapon system is built after this one: known from the first refresh on.
+    const blade = !!ctx.weapons?.blade;
+    if (blade !== sword) {
+      sword = blade;
+      els.fire.innerHTML = blade ? SWORD_ICON : ICONS.fire;
+    }
+    const { buttons, stick: rest } = layoutControls(w, h, insets, s, blade);
+    for (const id of BUTTON_IDS) {
+      if (!buttons.some((b) => b.id === id)) els[id].remove();
+      else if (!els[id].isConnected) root.appendChild(els[id]);
+    }
     scale = rest.r / STICK_RADIUS;
     router.setLayout(w, buttons, scale);
     for (const b of buttons) {
@@ -203,7 +215,8 @@ export function createInput(ctx: Omit<GameContext, 'input'>): { state: InputStat
     state.look.y += turn.y;
   }
   function bindGyro(): void {
-    const want = ctx.settings.values.gyro && !shot;
+    // Gyro only helps aiming, and a sword is not aimed.
+    const want = ctx.settings.values.gyro && !shot && !ctx.weapons?.blade;
     if (want === gyroOn) return;
     gyroOn = want;
     gyro.reset();
@@ -228,6 +241,7 @@ export function createInput(ctx: Omit<GameContext, 'input'>): { state: InputStat
     name: 'input',
     runsWhenPaused: true,
     init() {
+      bindGyro();
       refresh();
     },
     update() {

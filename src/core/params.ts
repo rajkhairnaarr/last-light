@@ -10,6 +10,7 @@ export function readParams(search = location.search, hash = location.hash): Laun
     menu: p.get('menu') !== '0' && !p.has('shot') && room === 'level',
     shot: p.get('shot'),
     forceTouch: p.get('touch') === '1' || p.has('shot'),
+    guns: p.has('guns'),
     quality: q === 'low' || q === 'medium' || q === 'high' ? (q as QualityTier) : null,
   };
 }

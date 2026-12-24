@@ -17,6 +17,10 @@ const BASE: Record<ButtonId, [number, number, number, number]> = {
 };
 export const BUTTON_IDS = Object.keys(BASE) as ButtonId[];
 const MIN_SIZE = 48;
+/** With the sword there is nothing to aim, reload or swap, and the attack button is the bigger for it. */
+const GUN_ONLY: readonly ButtonId[] = ['aim', 'reload', 'swap'];
+const BLADE_FIRE = 1.15;
+export const buttonIds = (blade: boolean): ButtonId[] => (blade ? BUTTON_IDS.filter((id) => !GUN_ONLY.includes(id)) : BUTTON_IDS);
 
 /**
  * The button scale actually used: the setting, capped so that the cluster stays
@@ -55,14 +59,15 @@ export interface Controls { buttons: ButtonRect[]; stick: Circle }
  * Nothing returned overlaps: a layout saved on another screen or at another size
  * may collide here, and then the moved control goes back to its default place.
  */
-export function layoutControls(width: number, height: number, safe: Insets, settings: LayoutSettings): Controls {
+export function layoutControls(width: number, height: number, safe: Insets, settings: LayoutSettings, blade = false): Controls {
   const edge = edgeFor(safe, settings.leftHanded);
   const scale = layoutScale(width, height, edge, settings.buttonScale);
   const mirror = settings.leftHanded ? -1 : 1;
   const place = (id: ButtonId, custom: boolean): ButtonRect => {
     const [fromRight, fromEdge, bw, bh] = BASE[id];
-    const w = Math.max(MIN_SIZE, bw * scale);
-    const h = Math.max(MIN_SIZE, bh * scale);
+    const big = blade && id === 'fire' ? BLADE_FIRE : 1;
+    const w = Math.max(MIN_SIZE, bw * big * scale);
+    const h = Math.max(MIN_SIZE, bh * big * scale);
     let x = settings.leftHanded ? safe.left + fromRight * scale : width - safe.right - fromRight * scale;
     let y = id === 'pause' ? safe.top + fromEdge * scale : height - safe.bottom - fromEdge * scale;
     const off = custom ? settings.buttonOffsets[id] : undefined;
@@ -90,10 +95,11 @@ export function layoutControls(width: number, height: number, safe: Insets, sett
     y = Math.min(height - safe.bottom - r, Math.max(safe.top + r, y));
     return { x, y, r };
   };
-  const list = BUTTON_IDS.map((id) => place(id, true));
+  const ids = buttonIds(blade);
+  const list = ids.map((id) => place(id, true));
   let stick = placeStick(true);
   const onStick = (b: ButtonRect) => clearance(b, { x: stick.x, y: stick.y, w: stick.r * 2, h: stick.r * 2 }) < 0;
-  const moved = new Set<ButtonId>(BUTTON_IDS.filter((id) => settings.buttonOffsets[id]));
+  const moved = new Set<ButtonId>(ids.filter((id) => settings.buttonOffsets[id]));
   let stickMoved = !!settings.buttonOffsets.stick;
   for (let again = true; again;) {
     again = false;

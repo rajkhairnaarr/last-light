@@ -1,6 +1,6 @@
 import type { GameContext } from '../../core/types';
-import { ICONS } from '../../input/icons';
-import { BUTTON_IDS, layoutControls, type Insets } from '../../input/layout';
+import { ICONS, SWORD_ICON } from '../../input/icons';
+import { buttonIds, layoutControls, type Insets } from '../../input/layout';
 import { clampSpot, isClear, type Bounds, type Box, type Spot } from './editorRules';
 import { button, el } from './widgets';
 
@@ -22,14 +22,16 @@ export function createButtonEditor(ctx: GameContext, readInsets: () => Insets, d
   bar.append(el('span', 'menu-hint', 'Drag to move'), reset, finish);
   root.append(bar);
 
-  const ids = [...BUTTON_IDS, 'stick'];
+  const blade = !!ctx.weapons?.blade;
+  const names = blade ? { ...NAMES, fire: 'Attack' } : NAMES;
+  const ids = [...buttonIds(blade), 'stick'];
   const spots: Spot[] = ids.map((id) => ({ id, x: 0, y: 0, w: 0, h: 0 }));
   const handles = ids.map((id, index) => {
     const h = el('button', `menu-handle menu-handle-${id}`);
     h.type = 'button';
     h.dataset.handle = id;
-    h.setAttribute('aria-label', `${NAMES[id]}. Arrow keys move it.`);
-    h.innerHTML = id === 'stick' ? '<i></i>' : ICONS[id as keyof typeof ICONS];
+    h.setAttribute('aria-label', `${names[id]}. Arrow keys move it.`);
+    h.innerHTML = id === 'stick' ? '<i></i>' : blade && id === 'fire' ? SWORD_ICON : ICONS[id as keyof typeof ICONS];
     root.append(h);
     // Without this a flick leaves the browser swallowing the next tap, on Done.
     h.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
@@ -56,7 +58,7 @@ export function createButtonEditor(ctx: GameContext, readInsets: () => Insets, d
   /** Where everything sits with the given offsets. */
   function positions(offsets: GameContext['settings']['values']['buttonOffsets']): Spot[] {
     const settings = { ...ctx.settings.values, buttonOffsets: offsets };
-    const { buttons, stick: rest } = layoutControls(bounds.width, bounds.height, bounds.safe, settings);
+    const { buttons, stick: rest } = layoutControls(bounds.width, bounds.height, bounds.safe, settings, blade);
     const list: Spot[] = buttons;
     list.push({ id: 'stick', x: rest.x, y: rest.y, w: rest.r * 2, h: rest.r * 2 });
     return list;
