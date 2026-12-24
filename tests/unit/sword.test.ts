@@ -339,6 +339,15 @@ describe('the sword', () => {
     expect(t.swings.map((s) => s.combo)).toEqual([0, 1]);
   });
 
+  it('swings once for a finger that stays down a moment', () => {
+    const t = setup();
+    t.input.press('fire');
+    t.run(0.12);
+    t.input.release('fire');
+    t.run(1.5);
+    expect(t.swings.length).toBe(1);
+  });
+
   it('keeps a tap for 0.15 s only, and repeats while held, 0, 1, 2 and round', () => {
     const t = setup();
     t.tap();

@@ -267,9 +267,11 @@ export function createSword(ctx: GameContext): { api: WeaponsApi; aimAssist: Sys
   }
 
   let auto = false;
+  /** Held at the last frame, so its press has been counted: one tap is one swing. */
+  let holding = false;
   function tryStart(): void {
     if (mode !== Mode.Idle || cooldown > 1e-6 || ctx.state.phase !== 'playing' || !ctx.player.alive) return;
-    if (buffer > 0 || auto || ctx.input.held('fire')) swing();
+    if (buffer > 0 || auto || holding) swing();
   }
 
   /** In flight with no robot about and the blade at rest, the HUD fades for the view. */
@@ -294,7 +296,7 @@ export function createSword(ctx: GameContext): { api: WeaponsApi; aimAssist: Sys
     mode = Mode.Idle;
     mark.provider = mark.view = null;
     buffer = shake = timer = 0;
-    queued = auto = false;
+    queued = auto = holding = false;
     dwell = -1;
     calm = 0;
     setPeaceful(false);
@@ -360,6 +362,7 @@ export function createSword(ctx: GameContext): { api: WeaponsApi; aimAssist: Sys
       }
       player.aim = 0;
       auto = autoAttack(dt);
+      holding = input.held('fire');
       if (pressed) {
         if (mode === Mode.Idle) buffer = SWORD.buffer;
         else queued = true;
