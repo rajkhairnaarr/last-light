@@ -101,6 +101,9 @@ export interface PlayerState {
   soar?(): void;
   /** Thrown through the air along a unit direction; the speed (m/s) dies away over a few seconds. */
   fling?(along: THREE.Vector3, speed: number): void;
+  /** The sword's charge: straight along a unit direction at a fixed speed for so long, whatever the stick says. Nothing hurts meanwhile. */
+  charge?(along: THREE.Vector3, speed: number, seconds: number): void;
+  readonly charging?: boolean;
   revive(): void;
 }
 
@@ -155,6 +158,8 @@ export interface WeaponsApi {
   addAmmo(fraction: number): void;
   /** Full ammo, first weapon, no reload running. */
   reset(): void;
+  /** The sword is the weapon: no ammunition, no aiming, no reload, nothing to swap to. */
+  readonly blade?: boolean;
 }
 
 /* ---------- saved progress ---------- */
@@ -347,6 +352,9 @@ export interface GameEvents {
   'weapon:reload': { weapon: string; duration: number };
   'weapon:swap': { weapon: string };
   'weapon:empty': { weapon: string };
+  /** `combo` counts 0, 1, 2 and round again. `charge`: it starts with a flight at a target. */
+  'sword:swing': { combo: number; charge: boolean };
+  'sword:hit': { point: THREE.Vector3; dir: THREE.Vector3; killed: boolean };
   'impact': { point: THREE.Vector3; normal: THREE.Vector3; surface: Surface };
   'enemy:hit': { id: number; headshot: boolean; killed: boolean; point: THREE.Vector3 };
   'enemy:warn': { id: number; position: THREE.Vector3 };
