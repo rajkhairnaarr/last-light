@@ -113,18 +113,21 @@ void main() {
   c = clamp((c - 0.36) * uContrast + 0.36, 0.0, 1.0);
   float l = dot(c, vec3(0.299, 0.587, 0.114));
   // Cold world, gold god: the storm stays blue steel, and only fire and the last sun burn warm.
-  float warmth = smoothstep(0.13, 0.42, c.r - c.b);
-  c = max(mix(vec3(l) * vec3(0.95, 1.0, 1.06), c, uSaturation * mix(0.9, 1.12, warmth)), 0.0);
+  float warmth = smoothstep(0.24, 0.56, c.r - c.b);
+  // What is only beige goes cold; what truly burns goes gold.
+  c *= mix(vec3(0.86, 1.0, 1.24), vec3(1.06, 1.0, 0.88), warmth);
+  l = dot(c, vec3(0.299, 0.587, 0.114));
+  c = max(mix(vec3(l) * vec3(0.95, 1.0, 1.06), c, uSaturation * mix(1.22, 1.14, warmth)), 0.0);
   // Split tone: shadows lean to the shadow tint and never fall below it, highlights roll to the pale warm tint.
   float sh = 1.0 - smoothstep(0.0, 0.42, l);
   vec3 hueS = uShadow / max(dot(uShadow, vec3(0.299, 0.587, 0.114)), 0.001);
   c = mix(c, l * hueS, sh * 0.26);
   // Print film: teal in the lower mids, gold in the upper mids, the brightness left alone.
-  c += (vec3(-0.012, 0.002, 0.008) * smoothstep(0.08, 0.3, l) * smoothstep(0.62, 0.34, l) + vec3(0.012, 0.004, -0.012) * smoothstep(0.42, 0.72, l)) * smoothstep(1.0, 0.86, l);
+  c += (vec3(-0.012, 0.002, 0.008) * smoothstep(0.08, 0.3, l) * smoothstep(0.62, 0.34, l) + vec3(0.012, 0.004, -0.012) * smoothstep(0.42, 0.72, l) * warmth) * smoothstep(1.0, 0.86, l);
   c = max(c, 0.0);
   c = uShadow + c * (1.0 - uShadow);
   vec3 hueH = uHighlight / max(uHighlight.r, max(uHighlight.g, uHighlight.b));
-  c *= mix(vec3(1.0), hueH, smoothstep(0.5, 1.0, l) * 0.6);
+  c *= mix(vec3(1.0), hueH, smoothstep(0.5, 1.0, l) * 0.6 * warmth);
   if (uBrightness != 1.0) c = pow(c, vec3(1.0 / uBrightness));
   // Grain, strongest in the mid-darks like real stock; the same number dithers the last bit.
   float g = hash(gl_FragCoord.xy) - 0.5;

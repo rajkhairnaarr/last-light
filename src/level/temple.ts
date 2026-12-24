@@ -14,7 +14,7 @@ export const TEMPLE = { x: -34, y: 24, z: -82, yaw: 0.6 };
 const RX = 13, RZ = 17, FLOOR = 0.9, TALL = 6.2;
 /** Middle and radius of the furnace ring, in the temple's own space. */
 const RING = { y: FLOOR + 4.1, z: -9.4, r: 3.2 };
-const STONE: Tone = [0.40, 0.375, 0.335], WORN: Tone = [0.47, 0.44, 0.39], DARK: Tone = [0.24, 0.225, 0.205], GOLD: Tone = [0.62, 0.40, 0.13], CLAY: Tone = [0.34, 0.15, 0.09];
+const STONE: Tone = [0.80, 0.78, 0.77], WORN: Tone = [0.88, 0.86, 0.84], DARK: Tone = [0.46, 0.45, 0.48], GOLD: Tone = [0.95, 0.60, 0.14], CLAY: Tone = [0.05, 0.33, 0.38];
 
 const place = new THREE.Matrix4().makeRotationY(TEMPLE.yaw).setPosition(TEMPLE.x, TEMPLE.y, TEMPLE.z);
 export const templePoint = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z).applyMatrix4(place);
@@ -125,7 +125,7 @@ export function buildTemple(glow: Geo, halos: Halo[], out: Colliders): Temple {
   // Courses of roof stone; the right side fell in, the back is open to the sky.
   for (let r = 0; r < 4; r++) for (const side of [-1, 1]) {
     const back = side < 0 ? [-4.2, -3.4, -1.9, -2.6][r] : [-1.4, 0.4, 1.5, 0.2][r];
-    slab(side, r / 4 - (r ? 0 : 0.06), (r + 1) / 4, back, 4.0, hash2(r, side + 2, 821) > 0.5 ? CLAY : [0.29, 0.14, 0.09]);
+    slab(side, r / 4 - (r ? 0 : 0.06), (r + 1) / 4, back, 4.0, hash2(r, side + 2, 821) > 0.5 ? CLAY : [0.04, 0.27, 0.33]);
   }
 
   // The ring of the quantum furnace. Seen from the front steps the sunset stands in it. What turns and burns is in render/furnace.ts.

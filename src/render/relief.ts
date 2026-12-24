@@ -146,11 +146,13 @@ export function createRockMaterial(kind: 'cliff' | 'stone' | 'arch', tex: THREE.
           float up = inverseTransformDirection(normal, viewMatrix).y;
           float tone = (0.35 + ${cliff ? '2.1' : '1.9'} * r1.a) * (0.45 + 1.55 * r2.a) * (0.16 + 0.84 * r1.b * r1.b * r2.b);
           tone = mix(tone, 0.78, 0.45 * calm);
-          diffuseColor.rgb *= tone;
+          // Pale stone: marble under the weather, not black crag.
+          float turf = smoothstep(0.03, 0.09, diffuseColor.g - diffuseColor.b);
+          diffuseColor.rgb = mix(mix(diffuseColor.rgb, vec3(0.66, 0.64, 0.70), 0.42), diffuseColor.rgb * vec3(0.75, 1.75, 0.95), turf) * mix(tone, 0.95, 0.2);
           // Moss and pale lichen settle where rain does, above the splash.
           float high = smoothstep(2.5, 8.0, vFogWorld.y);
           float moss = smoothstep(0.30, 0.75, up + (r1.a - 0.4) * 0.7) * ${cliff ? 'high' : '0.12 * smoothstep(1.6, 3.0, vFogWorld.y)'};
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.150, 0.170, 0.080) * (0.5 + tone * 0.7), moss * 0.75);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.085, 0.260, 0.095) * (0.5 + tone * 0.7), moss * 0.75);
           // Wet and darker at the waterline.
           rockWet = smoothstep(2.4, 0.5, vFogWorld.y + (r1.a - 0.4) * 2.0);
           diffuseColor.rgb *= 1.0 - 0.45 * rockWet;
@@ -208,7 +210,7 @@ export function createSolidMaterial(kind: 'steel' | 'wood' | 'sway', tex: THREE.
           diffuseColor.rgb *= 0.91 + 0.20 * tx.a;
           diffuseColor.rgb *= 1.0 - 0.45 * line;
           // Rust blooms where the paint has flaked, mostly near edges and seams.
-          float flake = smoothstep(0.22, 0.07, tx.a) * smoothstep(0.08, 0.35, min(vHalf.x, vHalf.y)) * (0.16 + 0.55 * smoothstep(0.22, 0.0, min(gap.x, gap.y)) + 0.3 * line);
+          float flake = smoothstep(0.22, 0.07, tx.a) * smoothstep(0.08, 0.35, min(vHalf.x, vHalf.y)) * (0.02 + 0.14 * smoothstep(0.22, 0.0, min(gap.x, gap.y)) + 0.08 * line); // kept ship: barely a trace
           // Cloth and netting carry a code in place of their half size.
           float cloth = step(vHalf.x, 98.5) * step(96.5, vHalf.x);
           if (cloth > 0.5) {

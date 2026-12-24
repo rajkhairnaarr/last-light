@@ -40,9 +40,9 @@ vec3 atmoHazeG(vec3 dir, float g) {
   vec2 h = normalize(dir.xz + vec2(1e-5)), hs = normalize(uSunDir.xz);
   float a2 = 2.0 * (1.0 - dot(h, hs)); // squared angle along the horizon
   float dy = dir.y - uSunDir.y;
-  float wide = exp(-a2 * 1.5) * exp(-max(dir.y, 0.0) * 1.6);
-  float tight = exp(-(a2 + dy * dy) * 9.0);
-  vec3 cream = mix(uHazeCol * vec3(1.42, 1.16, 0.94), uGlowCol, 0.35);
+  float wide = exp(-a2 * 5.0) * exp(-max(dir.y, 0.0) * 4.5);
+  float tight = exp(-(a2 + dy * dy) * 16.0);
+  vec3 cream = mix(uHazeCol * vec3(1.25, 1.12, 1.0), uGlowCol, 0.42);
   vec3 c = mix(uHazeCol * (0.78 + 0.22 * wide), cream, clamp(wide * 0.95, 0.0, 1.0) * g);
   return mix(c, uGlowCol, tight * 0.75 * g);
 }

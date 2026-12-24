@@ -30,10 +30,10 @@ export const GATE_SHORE: [number, number] = [-17.9, -16.1];
 
 type P3 = [number, number, number];
 
-/** Livery, linear colour. Sun-faded and close together: cream upperworks, sea-slate hull, buff masts, teak decks. */
+/** Livery, linear colour. A clean royal ship: ivory upperworks, deep blue hull, crimson, gilded masts, pale decks. */
 export const PAINT = {
-  cream: [0.84, 0.76, 0.62], slate: [0.085, 0.165, 0.195], oxide: [0.26, 0.105, 0.075], buff: [0.62, 0.42, 0.20], grey: [0.27, 0.30, 0.31],
-  teal: [0.12, 0.25, 0.26], clay: [0.40, 0.20, 0.135], sand: [0.50, 0.43, 0.31], teak: [0.40, 0.265, 0.155], timber: [0.40, 0.275, 0.165], dark: [0.055, 0.065, 0.07],
+  cream: [0.92, 0.90, 0.86], slate: [0.035, 0.13, 0.27], oxide: [0.40, 0.045, 0.07], buff: [0.86, 0.52, 0.13], grey: [0.42, 0.46, 0.51],
+  teal: [0.04, 0.34, 0.37], clay: [0.50, 0.08, 0.09], sand: [0.66, 0.62, 0.56], teak: [0.50, 0.39, 0.31], timber: [0.36, 0.30, 0.29], dark: [0.055, 0.065, 0.07],
 } satisfies Record<string, P3>;
 
 export function buildShip(g: Geo, wood: Geo, glow: Geo, sway: Geo, halos: Halo[], col: Colliders): void {
