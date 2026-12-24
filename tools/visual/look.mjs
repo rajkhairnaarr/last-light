@@ -22,6 +22,11 @@ const SETS = {
     { eye: [24, 3.3, -14], yaw: 0.3, pitch: 0, bots: [], gun: 1 }, { eye: [24, 3.3, -14], yaw: 0.3, pitch: 0, bots: [], gun: 1, aim: 1 },
     { eye: [2.2, 4.85, -14], yaw: 2.4, pitch: 0, bots: [], reload: 0.4 }, { eye: [2.9, 4.85, 28], yaw: 0.1, pitch: -0.1, bots: [], fire: true },
   ],
+  sword: [
+    { eye: [2.2, 4.85, -14], yaw: 0, pitch: -0.04, bots: [[1.4, -18.2, Math.PI, 1, 0]] }, { eye: [4, 20, 10], yaw: 0.2, pitch: -0.2, bots: [] },
+    { eye: [2.2, 4.85, -14], yaw: 0, pitch: -0.04, bots: [[1.6, -22, Math.PI, 1, 0]], cut: [0, true, 0.15, -1] }, { eye: [2.2, 4.85, -14], yaw: 0, pitch: -0.04, bots: [[2.2, -16.4, Math.PI, 1, 0]], cut: [0, false, 0.09, 0.07] },
+    { eye: [2.2, 4.85, -14], yaw: 0, pitch: -0.04, bots: [[2.2, -16.4, Math.PI, 1, 0]], cut: [1, false, 0.09, 0.10] }, { eye: [2.2, 4.85, -14], yaw: 0, pitch: -0.04, bots: [[2.2, -16.4, Math.PI, 1, 0]], cut: [2, false, 0.09, 0.14] },
+  ],
   deck: [
     { eye: [2.9, 4.85, 28.6], yaw: 0.1, pitch: -0.18, bots: [], bare: 1 }, { eye: [2.2, 4.85, -10], yaw: 0.2, pitch: -0.25, bots: [], bare: 1 },
     { eye: [18, 3.3, 9.5], yaw: -1.6, pitch: -0.2, bots: [], bare: 1 }, { eye: [2.9, 4.85, -6], yaw: 2.9, pitch: -0.3, bots: [], bare: 1 },
@@ -85,6 +90,14 @@ for (const s of SETS[what] ?? []) {
     ctx.pipeline.render = render;
     ctx.input.held = (a) => (a === 'aim' ? !!s.aim : a === 'fire' ? !!s.fire : held(a));
     engine.step(1 / 240);
+    const sword = window.__sword ?? ctx.weapons.view;
+    if (s.cut && sword) {
+      ctx.pipeline.render = () => {};
+      const go = (time) => { for (let i = 0; i < Math.round(time * 120); i++) sword.place(1 / 120); };
+      sword.swing(s.cut[0], s.cut[1]); go(s.cut[2]);
+      if (s.cut[3] >= 0) { sword.strike(); sword.hit(new V(s.eye[0], s.eye[1] - 0.4, s.eye[2] - 2.2), new V(0, 0, -1)); go(s.cut[3]); }
+      ctx.pipeline.render = render; ctx.pipeline.render(1 / 240);
+    }
     ctx.input.held = held;
   }, s);
   shots.push(await page.screenshot());
