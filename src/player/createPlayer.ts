@@ -49,6 +49,8 @@ export const PLAYER = {
   chargeLift: 1.2,
   /** A step of a charge that makes less than this share of its way has hit something. */
   chargeBlocked: 0.5,
+  /** How high a charge rides up over what is in its way (rails, crates, ledges). Anything taller stops it. */
+  chargeClimb: 4,
 } as const;
 
 export const HEALTH = {
@@ -142,6 +144,8 @@ export function createPlayer(ctx: GameContext): { state: PlayerState; system: Sy
   let chargeAir = false;
   let grace = 0;
   const chargeDir = new THREE.Vector3();
+  /** Height already spent riding over things in this charge. */
+  let climbed = 0;
   /** What is left of a throw. */
   const surge = new THREE.Vector3();
   const rayFrom = new THREE.Vector3();
@@ -267,7 +271,10 @@ export function createPlayer(ctx: GameContext): { state: PlayerState; system: Sy
       return;
     }
     if (!state.alive || ctx.state.phase !== 'playing') return;
-    if (chargeLeft <= 0) chargeAir = flying || !body.grounded;
+    if (chargeLeft <= 0) {
+      chargeAir = flying || !body.grounded;
+      climbed = 0;
+    }
     chargeLeft = seconds;
     chargeSpeed = speed;
     chargeDir.copy(along).normalize();
@@ -315,8 +322,23 @@ export function createPlayer(ctx: GameContext): { state: PlayerState; system: Sy
       v.y = PLAYER.seaLift;
       flying = jumped = true;
       body.grounded = state.grounded = false;
-    } else if (made < chargeSpeed * h * PLAYER.chargeBlocked || chargeLeft <= 1e-9) endCharge();
+    } else if ((made < chargeSpeed * h * PLAYER.chargeBlocked && !climb(h)) || chargeLeft <= 1e-9) endCharge();
     if (p.y < -2.5) teleport(safe, state.yaw, state.pitch);
+  }
+
+  /** Up and on, over what the charge ran into. False once it is too tall, or something is overhead. */
+  function climb(h: number): boolean {
+    const rise = Math.min(chargeSpeed * h, PLAYER.chargeClimb - climbed);
+    if (rise < 0.05) return false;
+    const y = state.position.y;
+    state.velocity.set(chargeDir.x * chargeSpeed * 0.5, rise / h, chargeDir.z * chargeSpeed * 0.5);
+    holdInside(ctx.level?.airspace, state.position, state.velocity);
+    body.grounded = false;
+    ctx.collision.moveCapsule(body, h);
+    state.grounded = body.grounded;
+    const gained = state.position.y - y;
+    climbed += Math.max(0, gained);
+    return gained > rise * 0.4;
   }
 
   function teleport(p: THREE.Vector3, yaw: number, pitch = 0): void {

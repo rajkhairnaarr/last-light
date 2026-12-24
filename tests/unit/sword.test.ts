@@ -231,6 +231,21 @@ describe('the sword', () => {
     expect(t.player.position.x).toBeGreaterThan(1.5);
   });
 
+  it('rides over a rail or a crate on the way, rail posts that only stop the player included', () => {
+    for (const block of [{ ...box(0, 0, -10, 8, 1.1, 0.1), playerOnly: true }, box(0, 0, -10, 2, 2.5, 2)]) {
+      const r = robot(0, 0, -20);
+      const t = setup([r], [block]);
+      // Seen over it from the eye, as a robot behind cover is.
+      t.ctx.collision.lineOfSight = () => true;
+      t.tap();
+      t.step();
+      t.arrive();
+      t.run(0.1);
+      expect(r.alive).toBe(false);
+      expect(t.player.position.z).toBeLessThan(-15);
+    }
+  });
+
   it('never goes through a thin wall, and kills nothing behind it', () => {
     const r = robot(0, 0, -20);
     const t = setup([r], [box(0, 0, -10, 8, 6, 0.05)]);

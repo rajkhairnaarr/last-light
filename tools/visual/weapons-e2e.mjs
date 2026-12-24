@@ -23,7 +23,7 @@ try {
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-  await page.goto(`http://127.0.0.1:${PORT}/?room=test&q=low`);
+  await page.goto(`http://127.0.0.1:${PORT}/?room=test&q=low&guns`);
   await page.waitForFunction(() => window.__game?.ready || window.__game?.error, null, { timeout: 120000 });
 
   // Take over the clock. Rendering is skipped unless a picture is wanted.
@@ -403,7 +403,7 @@ try {
   check(errors.length === 0, 'no page errors', errors.join(' | '));
 
   // A shot of the scenery has no HUD and no gun in it.
-  await page.goto(`http://127.0.0.1:${PORT}/?room=test&q=low&shot=spawn`);
+  await page.goto(`http://127.0.0.1:${PORT}/?room=test&q=low&shot=spawn&guns`);
   await page.waitForFunction(() => window.__game?.ready || window.__game?.error, null, { timeout: 120000 });
   check(await page.evaluate(() => !document.querySelector('.hud') && !window.__game.ctx.scene.getObjectByName('view-model')), '?shot has no HUD and no weapon');
 } catch (e) {

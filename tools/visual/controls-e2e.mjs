@@ -24,6 +24,10 @@ async function open(width, height, query, options = {}) {
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   await page.goto(`http://127.0.0.1:${PORT}/${query}`);
   await page.waitForFunction(() => window.__game?.ready || window.__game?.error, null, { timeout: 120000 });
+  await page.evaluate(() => {
+    window.__swings = 0;
+    window.__game.ctx.events.on('sword:swing', () => window.__swings++);
+  });
   return { context, page, errors };
 }
 
@@ -76,6 +80,25 @@ try {
   const start = await read(page);
   check(start.device === 'touch' && !start.paused, 'boots into the test room with touch', `device ${start.device}`);
 
+  // The sword is in hand: a bigger attack button with a blade on it, and nothing to aim, reload or swap.
+  const sizes = await page.$$eval('.ctl-btn', (els) => els.map((e) => [e.dataset.button, Math.round(e.getBoundingClientRect().width)]));
+  check(sizes.map(([id]) => id).sort().join() === 'crouch,fire,jump,pause', 'sword: only attack, crouch, jump and pause', sizes.join(' '));
+  check(sizes.find(([id]) => id === 'fire')[1] >= 99, 'the attack button is about 15% larger', sizes.join(' '));
+  check((await page.$eval('.ctl-fire', (e) => e.innerHTML)).includes('M27 4v5'), 'and shows a sword');
+  check(!(await page.$('.hud-gun, .hud-ammo')), 'no ammunition block');
+  await down(1, fire.x, fire.y); await up(1);
+  await sim(0.3);
+  check((await page.evaluate(() => window.__swings)) === 1, 'a tap swings once');
+  // Where aim, reload and swap used to be: nothing is held, the view is free to look from there.
+  for (const [x, y] of [[714, 176], [616, 344], [608, 260]]) { await down(1, x, y); check(!(await read(page)).aim, `no hit area at ${x},${y}`); await up(1); }
+  const n = await page.evaluate(() => window.__swings);
+  await down(1, fire.x, fire.y);
+  await sim(1.2);
+  await up(1);
+  check((await page.evaluate(() => window.__swings)) >= n + 2, 'holding attack repeats');
+  await sim(1);
+  await page.evaluate(() => window.__game.ctx.player.teleport(window.__game.ctx.level.playerSpawn.position, 0));
+
   // Move + look + fire together for 3 s.
   await down(1, 140, 290);
   await moveTo(1, 140, 245);
@@ -121,38 +144,35 @@ try {
   const s = await read(page);
   check(s.sprint && s.fov > start.fov + 2, 'pushing past the edge sprints', `fov ${s.fov.toFixed(1)}`);
   await page.screenshot({ path: `${out}/sprint-844x390.png` });
-  // Aim and crouch tapped mid-sprint stick, even though the thumb keeps moving.
+  // Crouch tapped mid-sprint sticks, even though the thumb keeps moving.
   // Crouching at a sprint is a slide, which stands up again by itself: so it is read at the tap.
-  for (const id of ['aim', 'crouch']) {
-    const b = await centre(page, `.ctl-${id}`);
+  {
+    const b = await centre(page, '.ctl-crouch');
     await down(4, b.x, b.y); await up(4);
     const tapped = await read(page);
     for (let i = 0; i < 6; i++) await moveTo(1, 140 + (i % 2) * 4, 200 + (i % 3) * 3);
     await sim(0.2);
     const m = await read(page);
-    check(tapped[id] && !m.sprint && (id === 'crouch' || m[id]), `${id} tapped mid-sprint wins while the stick keeps moving`, `${id} ${tapped[id]} then ${m[id]}, sprint ${m.sprint}`);
+    check(tapped.crouch && !m.sprint, 'crouch tapped mid-sprint wins while the stick keeps moving', `${tapped.crouch} then ${m.crouch}, sprint ${m.sprint}`);
     await moveTo(1, 140, 280);
     await moveTo(1, 140, 200);
     const n = await read(page);
-    check(!n[id] && n.sprint, `pushing out again sprints and drops ${id}`);
+    check(!n.crouch && n.sprint, 'pushing out again sprints and drops crouch');
   }
   await up(1);
 
   // Toggles.
-  const aim = await centre(page, '.ctl-aim');
   const crouch = await centre(page, '.ctl-crouch');
-  await down(4, aim.x, aim.y); await up(4);
   await down(4, crouch.x, crouch.y); await up(4);
   await sim(0.5);
   const t = await read(page);
-  check(t.aim && t.crouch && t.fov < start.fov - 10 && t.camY < 1.2, 'aim and crouch toggle on', `fov ${t.fov.toFixed(1)} eye ${t.camY.toFixed(2)}`);
-  await page.screenshot({ path: `${out}/aim-crouch-844x390.png` });
-  await down(4, aim.x, aim.y); await up(4);
+  check(t.crouch && t.camY < 1.2, 'crouch toggles on', `eye ${t.camY.toFixed(2)}`);
+  await page.screenshot({ path: `${out}/crouch-844x390.png` });
   const jump = await centre(page, '.ctl-jump');
   await down(4, jump.x, jump.y); await up(4);
   await sim(0.2);
   const j = await read(page);
-  check(!j.aim && !j.crouch && j.y > 0.2, 'jump stands up and leaves the ground', `y ${j.y.toFixed(2)}`);
+  check(!j.crouch && j.y > 0.2, 'jump stands up and leaves the ground', `y ${j.y.toFixed(2)}`);
   await sim(0.8);
 
   // Holding jump (to fly): stays held, and dragging from it looks, as from fire.
@@ -266,7 +286,7 @@ try {
     await sim(0.2);
     await page.screenshot({ path: `${out}/layout-${w}x${h}.png` });
     const boxes = await page.$$eval('.ctl-btn', (els) => els.map((e) => e.getBoundingClientRect().toJSON()));
-    check(boxes.length === 7 && boxes.every((r) => r.width >= 48 && r.height >= 48 && r.left >= 0 && r.right <= w && r.top >= 0 && r.bottom <= h), `buttons on screen at ${w}x${h}`);
+    check(boxes.length === 4 && boxes.every((r) => r.width >= 48 && r.height >= 48 && r.left >= 0 && r.right <= w && r.top >= 0 && r.bottom <= h), `buttons on screen at ${w}x${h}`);
   }
   // The largest and smallest buttons.
   for (const [scale, w, h] of [[1.5, 844, 390], [1.5, 667, 375], [0.7, 667, 375]]) {
@@ -303,14 +323,16 @@ try {
   await desktop.page.evaluate(() => window.dispatchEvent(new MouseEvent('mousemove', { movementX: 120, movementY: 0 })));
   await desktop.page.waitForFunction((y) => Math.abs(window.__game.ctx.player.yaw - y) > 0.05, y0, { timeout: 60000 });
   check(true, 'mouse looks');
+  const swung = await desktop.page.evaluate(() => window.__swings);
   await desktop.page.mouse.down();
   const firing = await read(desktop.page);
+  await desktop.page.waitForFunction((n) => window.__swings > n, swung, { timeout: 60000 });
   await desktop.page.mouse.up();
-  check(firing.fire && !(await read(desktop.page)).fire, 'left button fires');
+  check(firing.fire && !(await read(desktop.page)).fire, 'left button attacks');
   await desktop.page.mouse.down({ button: 'right' });
   const aiming = await read(desktop.page);
   await desktop.page.mouse.up({ button: 'right' });
-  check(aiming.aim && !(await read(desktop.page)).aim, 'right button aims while held');
+  check(!aiming.aim && !aiming.fire, 'right button does nothing');
   await desktop.page.keyboard.down('ShiftLeft');
   await desktop.page.keyboard.down('KeyW');
   check((await read(desktop.page)).sprint, 'Shift+W sprints');
@@ -324,7 +346,7 @@ try {
   await desktop.page.mouse.down({ button: 'right' });
   await desktop.page.keyboard.down('KeyD');
   d = await read(desktop.page);
-  check(d.aim && !d.sprint, 'right button mid-sprint aims and ends the sprint');
+  check(!d.aim && d.sprint, 'right button mid-sprint changes nothing');
   await desktop.page.mouse.up({ button: 'right' });
   for (const key of ['KeyD', 'KeyW', 'ShiftLeft']) await desktop.page.keyboard.up(key);
   const space = () => desktop.page.evaluate(() => window.__game.ctx.input.held('jump'));
@@ -344,6 +366,24 @@ try {
   check(!(await read(desktop.page)).paused, 'P resumes');
   check(desktop.errors.length === 0, 'no desktop errors', desktop.errors.join(' | '));
   await desktop.context.close();
+
+  // ?guns keeps the old controls whole: aiming, reload and swap.
+  const guns = await open(844, 390, '?room=test&q=low&guns');
+  const gcdp = await guns.context.newCDPSession(guns.page);
+  const tapAt = async (selector) => {
+    const b = await centre(guns.page, selector);
+    await gcdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ id: 1, x: b.x, y: b.y }] });
+    await gcdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [{ id: 1, x: b.x, y: b.y }] });
+  };
+  check((await guns.page.$$('.ctl-btn')).length === 7 && !!(await guns.page.$('.hud-ammo')), '?guns: seven buttons and the ammunition');
+  const fov0 = (await read(guns.page)).fov;
+  await tapAt('.ctl-aim');
+  await guns.page.waitForFunction((f) => window.__game.ctx.camera.fov < f - 10, fov0, { timeout: 60000 }).catch(() => {});
+  const aimed = await read(guns.page);
+  check(aimed.aim && aimed.fov < fov0 - 10, '?guns: aim toggles on and zooms', `fov ${aimed.fov.toFixed(1)}`);
+  await tapAt('.ctl-aim');
+  check(!(await read(guns.page)).aim && guns.errors.length === 0, '?guns: and off, without errors', guns.errors.join(' | '));
+  await guns.context.close();
 
   // Sandboxed iframe: pointer lock refused, so drag to look.
   const refused = await open(1280, 720, '?room=test&q=low', { hasTouch: false, isMobile: false });
