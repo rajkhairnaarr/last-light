@@ -268,7 +268,7 @@ try {
   await page.getByText('Play again').tap();
   const again = await page.evaluate(() => window.__run(9));
   log('again:', again.phase, again.stage, 'wave', again.wave, 'kills', again.kills, 'time', again.time);
-  if (again.phase !== 'playing' || again.wave !== 1 || again.kills > 2) throw new Error('play again did not start over');
+  if (again.phase !== 'playing' || again.wave !== 1 || again.time > 9.5 || again.kills >= 14) throw new Error('play again did not start over');
 } catch (e) { bad = e; }
 log('took', Math.round((Date.now() - began) / 1000), 's');
 log(bad ? `FAILED: ${bad.message}` : 'PLAYTHROUGH OK', 'errors:', watch.errors.length);

@@ -8,7 +8,7 @@ const out = resolve(ROOT, 'shots/look'); mkdirSync(out, { recursive: true });
 const server = await startServer(resolve(ROOT, 'dist-link'), 4195), browser = await launchBrowser();
 const page = await browser.newPage({ viewport: { width: W, height: H }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
 const watch = watchErrors(page);
-await bootGame(page, watch, `${server.url}?touch=1&menu=0&q=${q}`);
+await bootGame(page, watch, `${server.url}?touch=1&menu=0&q=${q}${what === 'giant' ? '&plain' : ''}`);
 // eye x y z, yaw, pitch; then robots x z yaw state; aim, weapon
 const SETS = {
   robots: [
@@ -30,6 +30,11 @@ const SETS = {
   clear: [
     { eye: [-8, 33, -40], yaw: 0.35, pitch: -0.12, bots: [], play: 1 }, { eye: [4, 20, 10], yaw: 0.2, pitch: -0.2, bots: [[1.6, -22, Math.PI, 1, 0]], play: 1 },
     { eye: [2.2, 4.85, -14], yaw: 0, pitch: -0.04, bots: [[1.6, -22, Math.PI, 1, 0]], play: 1 }, { eye: [24, 14, 6], yaw: 0.9, pitch: -0.12, bots: [], play: 1 },
+  ],
+  giant: [
+    { eye: [2.2, 4.85, -14], yaw: 0.62, pitch: 0.2, bots: [], bare: 1 }, { eye: [-10, 22, -60], yaw: 0.75, pitch: 0.15, bots: [], bare: 1 },
+    { eye: [-12, 24, -66], yaw: 0.12, pitch: 0.14, bots: [], bare: 1 }, { eye: [-54, 58, -104], yaw: 1.2, pitch: 0.28, bots: [], bare: 1 },
+    { eye: [-20, 40, -118], yaw: 0, pitch: 0.05, bots: [], bare: 1 }, { eye: [4, 30, 30], yaw: 0.6, pitch: 0.1, bots: [], bare: 1 },
   ],
   deck: [
     { eye: [2.9, 4.85, 28.6], yaw: 0.1, pitch: -0.18, bots: [], bare: 1 }, { eye: [2.2, 4.85, -10], yaw: 0.2, pitch: -0.25, bots: [], bare: 1 },
@@ -55,6 +60,7 @@ await page.evaluate(() => {
   window.__nav = () => { const w = ctx.enemies.world; if (!w.nav.ready) w.nav.build(); };
   window.__nav();
   document.documentElement.classList.remove('peaceful');
+  if (location.search.includes('plain')) document.head.insertAdjacentHTML('beforeend', '<style>#ui, .ctl-root, .hud { display: none !important }</style>');
 });
 const shots = [];
 if (what === 'leave') {

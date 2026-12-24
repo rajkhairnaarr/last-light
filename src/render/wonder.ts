@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { GameContext } from '../core/types';
+import { giantHides } from '../level/giant';
 import { atmoUniforms } from './atmosphere';
 import { createClouds } from './clouds';
 
@@ -109,7 +110,7 @@ export function createWonder(): { group: THREE.Group; update(ctx: GameContext, d
 
       if ((look += dt) > 0.12) {
         look = 0;
-        see = ctx.collision.raycast(camera.position, far.copy(atmoUniforms.uSunDir.value).normalize(), 240, hit) ? 0 : 1;
+        see = ctx.collision.raycast(camera.position, far.copy(atmoUniforms.uSunDir.value).normalize(), 240, hit) || giantHides(camera.position, atmoUniforms.uSunDir.value) ? 0 : 1;
       }
       flare.uSee.value += (see - flare.uSee.value) * Math.min(1, 7 * dt);
 

@@ -164,6 +164,40 @@ export function createRockMaterial(kind: 'cliff' | 'stone' | 'arch', tex: THREE.
   return m;
 }
 
+/** The giant: smooth pale marble that keeps its own glimmer in the storm, hairline veins, gilding. Two texture reads, far cheaper than the cliffs. */
+export function createMarbleMaterial(tex: THREE.Texture | null, lite = false): THREE.Material {
+  const m = litMaterial(lite, true, { specular: 0x30303a, shininess: 30 }), map = { value: tex ?? flatTexture(128, 128, 230, 110) };
+  m.onBeforeCompile = (s) => {
+    bindAtmosphere(s);
+    s.uniforms.uRock = map;
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform sampler2D uRock;')
+      .replace('#include <normal_fragment_maps>', /* glsl */ `
+        {
+          vec3 gN = abs(inverseTransformDirection(normal, viewMatrix)), wp = vFogWorld * 0.06;
+          vec2 q = gN.y > max(gN.x, gN.z) ? wp.xz : gN.x > gN.z ? wp.zy : wp.xy;
+          vec4 r1 = texture2D(uRock, q), r2 = texture2D(uRock, q * 3.3 + 0.4);
+          float gilt = smoothstep(2.0, 5.0, diffuseColor.r / max(diffuseColor.b, 0.01)), up = inverseTransformDirection(normal, viewMatrix).y;
+          diffuseColor.rgb *= (0.80 + 0.45 * r1.a) * (0.72 + 0.28 * r1.b * r2.b);
+          // Moss only where rain lies, and the dark wet foot in the sea.
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.10, 0.28, 0.13), 0.5 * smoothstep(0.72, 0.98, up + (r1.a - 0.4) * 0.5) * (1.0 - gilt));
+          diffuseColor.rgb *= 1.0 - 0.6 * smoothstep(5.0, 0.5, vFogWorld.y + (r1.a - 0.4) * 4.0);
+          normal = normalize(normal + (viewMatrix * vec4(vec3(r2.x - 0.5, r2.y - 0.5, 0.5 - r2.x) * 0.35, 0.0)).xyz);
+        }`)
+      .replace('#include <opaque_fragment>', `
+        float around = 1.0 - max(dot(normal, normalize(vViewPosition)), 0.0);
+        vec3 gW = inverseTransformDirection(normal, viewMatrix);
+        // The low sun behind it runs along its edges and glows through; the sea lights it from below.
+        float sun = max(dot(gW, uSunDir) * 0.75 + 0.25, 0.0);
+        outgoingLight += diffuseColor.rgb * (vec3(0.24, 0.24, 0.27) + vec3(0.04, 0.17, 0.19) * max(-gW.y * 0.6 + 0.2, 0.0) + uGlowCol * vec3(1.0, 0.80, 0.62) * sun * sun * (0.5 + 5.0 * around * around));
+        float metal = smoothstep(2.0, 5.0, vColor.r / max(vColor.b, 0.01));
+        outgoingLight += metal * vec3(1.0, 0.50, 0.09) * (0.10 + 0.9 * pow(max(dot(gW, normalize(uSunDir + vec3(0.0, 0.9, 0.0))), 0.0), 3.0) + 0.7 * around * around);
+        #include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => 'marble';
+  return m;
+}
+
 /**
  * Painted steel and weathered timber. Geometry carries `aFace`: position on the face in metres and the face's half size.
  * From that come rounded, worn edges, plate seams and puddles, with no extra triangles.

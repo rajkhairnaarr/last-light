@@ -10,6 +10,8 @@ import { ATMO_GLSL, atmoUniforms } from './atmosphere';
 const CLOUDS: [number, number, number, number, number][] = [
   [-10, 50, 46, 11, 5], [19, 57, 12, 10, 4], [-50, 13, -74, 6, 4], [18, 60, -62, 13, 5], [-14, 56, -112, 13, 5],
   [16, 40, -122, 12, 5], [-34, 66, -150, 20, 6], [-88, 58, -190, 30, 6], [60, 72, -250, 34, 6], [-30, 84, -330, 46, 6],
+  // The storm that hides the giant's head.
+  [-182, 186, -138, 34, 6], [-200, 212, -152, 44, 6], [-250, 176, -196, 34, 5], [-152, 196, -166, 26, 4],
 ];
 const TILES = 4, SIZE = 192;
 let sheet: THREE.DataTexture | undefined;

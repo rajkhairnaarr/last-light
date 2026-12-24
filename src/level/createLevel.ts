@@ -9,13 +9,14 @@ import { createFurnace } from '../render/furnace';
 import { createFire } from '../render/fire';
 import { type Emitter, type Halo, createGreens, createHalos, createMotes, createPuffs } from '../render/motion';
 import { createMist, type MistCard, updateMist } from '../render/mist';
-import { createRockMaterial, createSolidMaterial } from '../render/relief';
+import { createMarbleMaterial, createRockMaterial, createSolidMaterial } from '../render/relief';
 import { bakeShoreMap } from '../render/shoreMap';
 import { createSky } from '../render/sky';
 import { createWater, createWaterMaterial } from '../render/water';
 import { disposeVariants, startVariants, tiered } from '../render/variants';
 import { BEACON, BOAT, buildBoat } from './boat';
 import { EAST_FOOT, buildCliff, cliffSpecs, cullCliff } from './canyon';
+import { giantBody, giantHand } from './giant';
 import { DOCK_Y, HUT_LIGHT, buildDock } from './dock';
 import { dress } from './dress';
 import { createShower } from '../render/shower';
@@ -90,6 +91,16 @@ export function createLevel(ctx: GameContext): LevelData {
     root.add(m);
   }
 
+  const giant: THREE.Mesh[] = [];
+  for (const [name, shape] of [['giant', giantBody()], ['giant-hand', giantHand()]] as const) {
+    const m = new THREE.Mesh(shape, later);
+    m.name = name;
+    m.matrixAutoUpdate = false;
+    giant.push(m);
+    root.add(m);
+    if (name === 'giant-hand') col.add(shape.clone(), 'rock');
+  }
+
   const templeRock = new THREE.Mesh(temple.rock, later), templeStone = new THREE.Mesh(temple.stone, later);
   templeRock.name = 'temple-rock'; templeStone.name = 'temple';
   templeRock.matrixAutoUpdate = templeStone.matrixAutoUpdate = false;
@@ -97,7 +108,7 @@ export function createLevel(ctx: GameContext): LevelData {
   root.add(templeRock, templeStone, createFire(temple.fires), furnace.group);
 
   const extra = createSpectacle(walls, [temple.fall]);
-  const water = createWater(), shoreMap = bakeShoreMap([...solids, swayMesh, boatMesh, ...cliffs].map((m) => m.geometry), extra.feet);
+  const water = createWater(), shoreMap = bakeShoreMap([...solids, swayMesh, boatMesh, ...cliffs, ...giant].map((m) => m.geometry), extra.feet);
   tiered([solids[0], solids[2]], (lite) => createSolidMaterial('steel', tex('steel'), lite));
   tiered([solids[1], plankMesh], (lite) => createSolidMaterial('wood', tex('planks'), lite));
   tiered([solids[3], templeRock], (lite) => createRockMaterial('stone', tex('rock-stone'), lite));
@@ -106,6 +117,7 @@ export function createLevel(ctx: GameContext): LevelData {
   tiered([solids[5]], (lite) => createGroundMaterial(tex('sand'), tex('pebbles'), lite));
   tiered([swayMesh, boatMesh], (lite) => createSolidMaterial('sway', tex('steel'), lite));
   tiered(cliffs, (lite) => createRockMaterial('cliff', tex('rock-cliff'), lite));
+  tiered(giant, (lite) => createMarbleMaterial(tex('rock-stone'), lite));
   tiered([water], (lite) => createWaterMaterial(shoreMap, lite));
   later.dispose();
   puffs.push(...extra.puffs);
