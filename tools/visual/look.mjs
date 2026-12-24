@@ -26,6 +26,12 @@ const SETS = {
     { eye: [2.9, 4.85, 28.6], yaw: 0.1, pitch: -0.18, bots: [], bare: 1 }, { eye: [2.2, 4.85, -10], yaw: 0.2, pitch: -0.25, bots: [], bare: 1 },
     { eye: [18, 3.3, 9.5], yaw: -1.6, pitch: -0.2, bots: [], bare: 1 }, { eye: [2.9, 4.85, -6], yaw: 2.9, pitch: -0.3, bots: [], bare: 1 },
   ],
+  temple: [
+    { eye: [2.2, 4.85, -14], yaw: 0.25, pitch: 0.18, bots: [], bare: 1 }, { eye: [3, 22, 24], yaw: 0.3, pitch: 0, bots: [], bare: 1 },
+    { eye: [-15, 29, -52], yaw: 0.55, pitch: -0.05, bots: [], bare: 1 }, { eye: [-27.2, 25.7, -72.1], yaw: 0.6, pitch: 0.12, bots: [], bare: 1 },
+    { eye: [-33.1, 26.6, -80.7], yaw: 0.6, pitch: 0.08, bots: [], bare: 1 }, { eye: [-55, 27, -64], yaw: -0.9, pitch: -0.02, bots: [], bare: 1 },
+    { eye: [16.5, 3.2, -48], yaw: 1.0, pitch: 0.18, bots: [], bare: 1 }, { eye: [-45, 33, -106], yaw: 3.6, pitch: -0.25, bots: [], bare: 1 },
+  ],
   rock: [
     { eye: [-10, 14, 20], yaw: 0.6, pitch: 0.1, bots: [], bare: 1 }, { eye: [-22, 10, -10], yaw: 0.9, pitch: 0.05, bots: [], bare: 1 },
     { eye: [24, 12, -30], yaw: -1.3, pitch: 0.1, bots: [], bare: 1 }, { eye: [0, 30, 40], yaw: 0.1, pitch: -0.1, bots: [], bare: 1 },

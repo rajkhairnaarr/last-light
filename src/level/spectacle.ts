@@ -31,10 +31,10 @@ export function buildLighthouse(g: Geo, glow: Geo, halos: Halo[]): void {
   g.box(x + 3.6, y - 0.6, z + 1.2, 3.4, 2.6, 2.8, 0.14, 0.3); g.box(x + 3.6, y + 2, z + 1.2, 3.8, 0.3, 3.2, PAINT.clay, 0.3);
 }
 
-export function createSpectacle(cliffs: Map<string, THREE.BufferGeometry>): { group: THREE.Group; feet: [number, number, number][]; mist: MistCard[]; puffs: Emitter[] } {
+export function createSpectacle(cliffs: Map<string, THREE.BufferGeometry>, more: Fall[] = []): { group: THREE.Group; feet: [number, number, number][]; mist: MistCard[]; puffs: Emitter[] } {
   const group = new THREE.Group();
   group.name = 'spectacle';
-  const falls: Fall[] = FALLS.map((f) => ({ ...fallLine(cliffs.get(f.wall)!, f.x, f.z, f.at), top: f.top, foot: f.foot }));
+  const falls: Fall[] = [...FALLS.map((f) => ({ ...fallLine(cliffs.get(f.wall)!, f.x, f.z, f.at), top: f.top, foot: f.foot })), ...more];
   const feet: [number, number, number][] = [], mist: MistCard[] = [], puffs: Emitter[] = [];
   falls.forEach((f) => {
     const p = f.line[f.line.length - 1], w = f.foot;
@@ -55,6 +55,8 @@ export function createSpectacle(cliffs: Map<string, THREE.BufferGeometry>): { gr
   group.add(createGulls([
     [-8, 27, -28, 13], [-6, 31, -34, 17], [-12, 24, -40, 11], [-3, 34, -22, 20], [8, 29, -50, 15], [12, 25, -58, 12], [2, 38, -70, 24],
     [-24, 24, -96, 18], [-34, 30, -108, 15], [-40, 38, -118, 12], [20, 21, -46, 9], [24, 26, -40, 13], [-14, 20, 4, 14], [14, 30, 6, 16],
+    // Round the temple.
+    [-34, 37, -82, 17], [-37, 32, -78, 22], [-31, 20, -86, 20],
   ]));
   const b = BRIDGE_TOP + 1.8;
   group.add(createFlags([

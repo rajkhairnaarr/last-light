@@ -8,7 +8,7 @@ import { ATMO_GLSL, atmoUniforms } from './atmosphere';
 
 /** Middle, half width, and how many heaps. Clear of the cliffs and of the way out to the sun. */
 const CLOUDS: [number, number, number, number, number][] = [
-  [-10, 50, 46, 11, 5], [19, 57, 12, 10, 4], [-13, 43, -40, 10, 4], [18, 60, -62, 13, 5], [-42, 47, -92, 15, 5],
+  [-10, 50, 46, 11, 5], [19, 57, 12, 10, 4], [-50, 13, -74, 6, 4], [18, 60, -62, 13, 5], [-14, 56, -112, 13, 5],
   [16, 40, -122, 12, 5], [-34, 66, -150, 20, 6], [-88, 58, -190, 30, 6], [60, 72, -250, 34, 6], [-30, 84, -330, 46, 6],
 ];
 const TILES = 4, SIZE = 192;

@@ -1,9 +1,11 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { GameContext, HeroViewId, LevelData } from '../core/types';
 import { atmoUniforms, setSky } from '../render/atmosphere';
 import { createContact } from '../render/contact';
 import { createGroundMaterial } from '../render/ground';
 import { createLightRig } from '../render/lightRig';
+import { createFire } from '../render/fire';
 import { type Emitter, type Halo, createGreens, createHalos, createMotes, createPuffs } from '../render/motion';
 import { createMist, type MistCard, updateMist } from '../render/mist';
 import { createRockMaterial, createSolidMaterial } from '../render/relief';
@@ -23,6 +25,7 @@ import { createLayout, groundY } from './layout';
 import { DECK, ROOF, buildShip } from './ship';
 import { buildShore } from './shore';
 import { buildLighthouse, createSpectacle } from './spectacle';
+import { buildTemple } from './temple';
 import { type StandIn, createStandins } from './standins';
 
 const MIST: MistCard[] = [
@@ -60,7 +63,8 @@ export function createLevel(ctx: GameContext): LevelData {
   buildBoat(launch, boatHalos, sway, halos, col);
   buildPlank(plank, col);
   buildLighthouse(dock, glow, halos);
-  const greens = dress({ ship, wood, dock, sway, halos, puffs, col });
+  const temple = buildTemple(glow, halos, puffs, col);
+  const greens = mergeGeometries([dress({ ship, wood, dock, sway, halos, puffs, col }), ...temple.greens], false)!;
   bounds(col);
 
   const solids = [ship.mesh('ship', later), wood.mesh('timber', later), dock.mesh('dock', later), stone.mesh('shore', later), rock.mesh('arch', later), ground.mesh('ground', later, false)];
@@ -85,12 +89,18 @@ export function createLevel(ctx: GameContext): LevelData {
     root.add(m);
   }
 
-  const extra = createSpectacle(walls);
+  const templeRock = new THREE.Mesh(temple.rock, later), templeStone = new THREE.Mesh(temple.stone, later);
+  templeRock.name = 'temple-rock'; templeStone.name = 'temple';
+  templeRock.matrixAutoUpdate = templeStone.matrixAutoUpdate = false;
+  root.add(templeRock, templeStone, createFire(temple.fires));
+
+  const extra = createSpectacle(walls, [temple.fall]);
   const water = createWater(), shoreMap = bakeShoreMap([...solids, swayMesh, boatMesh, ...cliffs].map((m) => m.geometry), extra.feet);
   tiered([solids[0], solids[2]], (lite) => createSolidMaterial('steel', tex('steel'), lite));
   tiered([solids[1], plankMesh], (lite) => createSolidMaterial('wood', tex('planks'), lite));
-  tiered([solids[3]], (lite) => createRockMaterial('stone', tex('rock-stone'), lite));
+  tiered([solids[3], templeRock], (lite) => createRockMaterial('stone', tex('rock-stone'), lite));
   tiered([solids[4]], (lite) => createRockMaterial('arch', tex('rock-cliff'), lite));
+  tiered([templeStone], (lite) => createSolidMaterial('steel', tex('rock-stone'), lite));
   tiered([solids[5]], (lite) => createGroundMaterial(tex('sand'), tex('pebbles'), lite));
   tiered([swayMesh, boatMesh], (lite) => createSolidMaterial('sway', tex('steel'), lite));
   tiered(cliffs, (lite) => createRockMaterial('cliff', tex('rock-cliff'), lite));

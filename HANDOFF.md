@@ -7,6 +7,7 @@ The game is complete from start to finish, without sound (the user's choice). Me
 
 - **Loop**: `src/game/` (`waveData.ts` numbers, `waves.ts` director, `pickups.ts`, `runSystem.ts` boarding, closing scene, records). If the last two robots hide for 25 s, `hunt()` sends them to the player.
 - **Free roam**: `src/game/roam.ts`, flag `ctx.run.roam`. No objectives, damage or saving; robots ignore the player until fired on. Check: `node tools/visual/roam-e2e.mjs`.
+- **Temple in the sky**: `src/level/temple.ts` (place it with `TEMPLE`; its sun ring frames the real sun, so keep `yaw` near the sun azimuth), flames in `src/render/fire.ts`. No robots or pickups up there. Check: `node tools/visual/temple-e2e.mjs`, pictures: `node tools/visual/look.mjs temple`.
 - **Robots**: `src/enemies/body.ts` look, `brain.ts` behaviour (armoured ones walk and never hide), `rescue.ts` moves a stuck one, only while unseen.
 - **Guns**: `src/weapons/view/{parts,rifle,pistol}.ts`, all built in code. Surfaces (steel, wood, cloth, skin, rain) are in `GUN_SURFACE`.
 - **Rock and decks**: `src/render/relief.ts`. Rock is projected from the world's sides, never from UVs. Cliff shapes are in `src/level/canyon.ts`.
