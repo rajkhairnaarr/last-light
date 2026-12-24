@@ -234,7 +234,7 @@ export function createMenus(ctx: GameContext): { system: System; open(): void } 
 
   /** iOS asks again in every new page, and only from a tap. */
   function wantGyro(): void {
-    if (ctx.settings.values.gyro && touch()) void requestGyroPermission();
+    if (ctx.settings.values.gyro && !ctx.weapons.blade && touch()) void requestGyroPermission();
   }
 
   /** Both are refused by some browsers and frames: play on without them. */

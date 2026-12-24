@@ -96,7 +96,7 @@ export function bindKeyboardMouse(ctx: Omit<GameContext, 'input'>, state: InputM
     if (had && !locked && !ctx.state.paused) hooks.pause();
   });
 
-  const action = (button: number) => (button === 0 ? 'fire' : button === 2 ? 'aim' : null);
+  const action = (button: number) => (button === 0 ? 'fire' : button === 2 && !ctx.weapons?.blade ? 'aim' : null);
   on<'mousedown'>(window, 'mousedown', (e) => {
     // Touch also produces mouse events in some browsers: those are prevented at touchstart.
     if (e.target !== ctx.canvas && !locked) return;

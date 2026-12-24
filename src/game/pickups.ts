@@ -75,9 +75,14 @@ export function createPickups(ctx: GameContext) {
       const level = ctx.level, areas = WAVES[wave].areas;
       const near = (s: SpawnPoint) => (areas.includes(s.area) ? 0 : 100) + s.position.distanceTo(ctx.run.area) * 0.1;
       const spots = [...level.pickupPoints].sort((a, b) => near(a) - near(b)).slice(0, 4);
-      spots.forEach((s, i) => put(i % 2 ? 'health' : 'ammo', s.position, Infinity));
+      // A sword needs no ammunition: the same health as ever, and nothing else.
+      spots.forEach((s, i) => { if (i % 2 || !ctx.weapons.blade) put(i % 2 ? 'health' : 'ammo', s.position, Infinity); });
     },
     killed(at: THREE.Vector3): void {
+      if (ctx.weapons.blade) {
+        if (ctx.player.health < 50) put('health', at, PICKUP.life);
+        return;
+      }
       const rifle = ctx.weapons.list[0], low = rifle.magazine + rifle.reserve < 60, hurt = ctx.player.health < 50;
       // Whoever is running short gets something from every one.
       if (++kills % PICKUP.dropEvery && !low && !hurt) return;

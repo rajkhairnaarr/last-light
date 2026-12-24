@@ -59,6 +59,21 @@ export function createRunSystem(ctx: GameContext): System {
     save.update({ bestTime: best === null ? run.time : Math.min(best, run.time), totalKills: save.data.totalKills + run.kills, completions: save.data.completions + 1 });
     ctx.state.setPhase('extraction');
   }
+  /** Guns only: never without a round to fire. */
+  function keepArmed(dt: number): void {
+    dry = ctx.weapons.list.every((w) => w.magazine + w.reserve === 0) ? dry + dt : 0;
+    if (dry > 2) { ctx.weapons.addAmmo(0.25); dry = 0; }
+    // An empty gun with nothing left for it: the other one comes up.
+    const { list, current } = ctx.weapons, empty = (i: number) => list[i].magazine + list[i].reserve === 0;
+    if (empty(current) && !empty(1 - current)) {
+      ctx.weapons.current = 1 - current;
+      forced = current;
+    } else if (forced >= 0 && !empty(forced)) {
+      // And goes away again once there is ammunition, unless the player has chosen since.
+      if (current !== forced) ctx.weapons.current = forced;
+      forced = -1;
+    }
+  }
   const tap = () => { if (ctx.state.phase === 'extraction' && !ctx.state.paused && t > LEAVE.skipAfter) skip = true; };
 
   const offs = pickups ? [
@@ -81,19 +96,7 @@ export function createRunSystem(ctx: GameContext): System {
     },
     fixedUpdate(dt) {
       if (!on || ctx.state.phase !== 'playing' || !ctx.player.alive) return;
-      // Never left without a round to fire.
-      dry = ctx.weapons.list.every((w) => w.magazine + w.reserve === 0) ? dry + dt : 0;
-      if (dry > 2) { ctx.weapons.addAmmo(0.25); dry = 0; }
-      // An empty gun with nothing left for it: the other one comes up.
-      const { list, current } = ctx.weapons, empty = (i: number) => list[i].magazine + list[i].reserve === 0;
-      if (empty(current) && !empty(1 - current)) {
-        ctx.weapons.current = 1 - current;
-        forced = current;
-      } else if (forced >= 0 && !empty(forced)) {
-        // And goes away again once there is ammunition, unless the player has chosen since.
-        if (current !== forced) ctx.weapons.current = forced;
-        forced = -1;
-      }
+      if (!ctx.weapons.blade) keepArmed(dt);
       if (ctx.run.stage !== 'escape') return;
       const p = ctx.player.position, e = ctx.level.extraction.position;
       const c = Math.cos(BOAT.yaw), s = Math.sin(BOAT.yaw), dx = p.x - BOAT.x, dz = p.z - BOAT.z;

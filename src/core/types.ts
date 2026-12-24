@@ -384,6 +384,8 @@ export interface LaunchParams {
   quality: QualityTier | null;
   /** False with ?menu=0, in shots and in the test room: go straight to playing. */
   menu: boolean;
+  /** `?guns`: the rifle and pistol instead of the sword. */
+  guns: boolean;
 }
 
 export interface GameContext {

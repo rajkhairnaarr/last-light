@@ -23,6 +23,8 @@ export function createSettingsScreen(ctx: GameContext, o: {
   panel.append(head, scroll);
   root.append(panel);
 
+  // With the sword nothing is aimed or fired.
+  const blade = !!ctx.weapons?.blade;
   const s = () => ctx.settings.values;
   const set = <K extends keyof Settings>(key: K, value: Settings[K]) => ctx.settings.set(key, value);
   const number = (key: keyof typeof LIMITS, label: string, step: number, format: (v: number) => string, hint = '') =>
@@ -81,7 +83,8 @@ export function createSettingsScreen(ctx: GameContext, o: {
     sensitivity: number('sensitivity', 'Look sensitivity', 0.05, percent),
     aimSensitivity: number('aimSensitivity', 'Aim sensitivity', 0.05, percent),
     aimAssist: flag('aimAssist', 'Aim assist', 'Gentle help near a target'),
-    autoFire: flag('autoFire', 'Auto-fire', 'Fires when the sight is on an enemy'),
+    autoFire: blade ? flag('autoFire', 'Auto-attack', 'Cuts when a robot is under the crosshair, within reach')
+      : flag('autoFire', 'Auto-fire', 'Fires when the sight is on an enemy'),
     gyro,
     fov: number('fov', 'Field of view', 1, (v) => `${v}\u00b0`),
     brightness: number('brightness', 'Brightness', 0.05, percent),
@@ -99,7 +102,8 @@ export function createSettingsScreen(ctx: GameContext, o: {
     box.append(el('h3', '', title), ...items.map((i) => (i instanceof HTMLElement ? i : i.el)));
     scroll.append(box);
   };
-  section('Aiming', rows.sensitivity, rows.aimSensitivity, rows.aimAssist, rows.autoFire, rows.gyro);
+  if (blade) section('Looking', rows.sensitivity, rows.aimAssist, rows.autoFire);
+  else section('Aiming', rows.sensitivity, rows.aimSensitivity, rows.aimAssist, rows.autoFire, rows.gyro);
   section('Picture', rows.fov, rows.brightness, rows.quality, rows.showFps);
   section('Sound and feel', rows.volume, rows.vibration);
   section('Touch controls', rows.buttonSize, rows.buttonOpacity, rows.leftHanded, edit, editHint);
@@ -139,7 +143,7 @@ export function createSettingsScreen(ctx: GameContext, o: {
     top() { scroll.scrollTop = 0; },
     /** Watches for a sensor that was switched on but never speaks. */
     update(dt: number) {
-      if (!s().gyro || silent || gyroStatus.samples !== seen) return;
+      if (blade || !s().gyro || silent || gyroStatus.samples !== seen) return;
       waited += dt;
       if (waited < SILENT_AFTER) return;
       silent = true;

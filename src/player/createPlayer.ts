@@ -41,6 +41,14 @@ export const PLAYER = {
   seaLift: 7,
   /** Speed left per metre from the edge of the airspace: the headwind. */
   headwind: 1.6,
+  /** Kept along the way when a charge ends. */
+  chargeExit: 9,
+  /** Nothing hurts this long after a charge. */
+  chargeGrace: 0.25,
+  /** A charge from the ground ending higher than this goes on as flight. */
+  chargeLift: 1.2,
+  /** A step of a charge that makes less than this share of its way has hit something. */
+  chargeBlocked: 0.5,
 } as const;
 
 export const HEALTH = {
@@ -109,9 +117,11 @@ export function createPlayer(ctx: GameContext): { state: PlayerState; system: Sy
     position: new THREE.Vector3(), velocity: new THREE.Vector3(), eye: new THREE.Vector3(),
     yaw: 0, pitch: 0, grounded: true, crouching: false, sprinting: false, aim: 0,
     recoil: new THREE.Vector2(), health: HEALTH.max, maxHealth: HEALTH.max, alive: true, teleport,
-    hurt, revive,
-    soar() { flying = true; body.grounded = state.grounded = false; },
+    hurt, revive, charge,
+    get charging() { return chargeLeft > 0; },
+    soar() { chargeLeft = 0; flying = true; body.grounded = state.grounded = false; },
     fling(along, speed) {
+      chargeLeft = 0;
       flying = true;
       body.grounded = state.grounded = false;
       surge.copy(along).multiplyScalar(speed);
@@ -126,6 +136,12 @@ export function createPlayer(ctx: GameContext): { state: PlayerState; system: Sy
 
   const previous = new THREE.Vector3();
   const safe = new THREE.Vector3();
+  /** Seconds of charge still to run, its way and speed, whether it began in the air, and the mercy after it. */
+  let chargeLeft = 0;
+  let chargeSpeed = 0;
+  let chargeAir = false;
+  let grace = 0;
+  const chargeDir = new THREE.Vector3();
   /** What is left of a throw. */
   const surge = new THREE.Vector3();
   const rayFrom = new THREE.Vector3();
@@ -143,7 +159,7 @@ export function createPlayer(ctx: GameContext): { state: PlayerState; system: Sy
 
   function hurt(amount: number, from: THREE.Vector3): void {
     // Free roam: nothing hurts.
-    if (ctx.state.phase !== 'playing' || !state.alive || protection > 0 || !(amount > 0) || ctx.run?.roam) return;
+    if (ctx.state.phase !== 'playing' || !state.alive || protection > 0 || chargeLeft > 0 || grace > 0 || !(amount > 0) || ctx.run?.roam) return;
     state.health = Math.max(0, state.health - amount);
     sinceHurt = 0;
     damage.amount = amount;
@@ -210,6 +226,7 @@ export function createPlayer(ctx: GameContext): { state: PlayerState; system: Sy
     }
     if (ctx.state.phase !== 'playing' || !state.alive) return;
     protection = Math.max(0, protection - dt);
+    grace = Math.max(0, grace - dt);
     sinceHurt += dt;
     if (sinceHurt >= HEALTH.regenDelay && state.health < state.maxHealth) {
       state.health = Math.min(state.maxHealth, state.health + HEALTH.regenPerSecond * dt);
@@ -243,7 +260,67 @@ export function createPlayer(ctx: GameContext): { state: PlayerState; system: Sy
   let bank = 0;
   let lastYaw = 0;
 
+  /** Straight along `along` for `seconds`. Called again while running, it steers. No time left ends it. */
+  function charge(along: THREE.Vector3, speed: number, seconds: number): void {
+    if (!(seconds > 1e-9)) {
+      if (chargeLeft > 0) endCharge();
+      return;
+    }
+    if (!state.alive || ctx.state.phase !== 'playing') return;
+    if (chargeLeft <= 0) chargeAir = flying || !body.grounded;
+    chargeLeft = seconds;
+    chargeSpeed = speed;
+    chargeDir.copy(along).normalize();
+    state.velocity.copy(chargeDir).multiplyScalar(speed);
+    surge.set(0, 0, 0);
+    if (slide >= 0) endSlide();
+    flying = chargeAir;
+    jumped = false;
+    state.sprinting = false;
+    hold = buffered = coyote = 0;
+    if (state.crouching && headroom(PLAYER.standHeight)) {
+      body.height = PLAYER.standHeight;
+      state.crouching = false;
+    }
+  }
+
+  /** Carries on at an easy speed: in flight if it began there or ended well up, else on foot. */
+  function endCharge(): void {
+    chargeLeft = 0;
+    grace = PLAYER.chargeGrace;
+    state.velocity.copy(chargeDir).multiplyScalar(PLAYER.chargeExit);
+    rayFrom.copy(state.position).y += 0.3;
+    flying = chargeAir || !ctx.collision.raycast(rayFrom, down, 0.3 + PLAYER.chargeLift, ray);
+    if (flying) body.grounded = state.grounded = false;
+    else state.velocity.y = 0;
+  }
+
+  /** One step of a charge: the stick and gravity have no say, walls still do. */
+  function chargeStep(dt: number): void {
+    const p = state.position;
+    const v = state.velocity;
+    const h = Math.min(dt, chargeLeft);
+    ctx.input.consume('jump');
+    v.copy(chargeDir).multiplyScalar(chargeSpeed);
+    holdInside(ctx.level?.airspace, p, v);
+    if (v.y > 0) v.y = Math.min(v.y, Math.max(0, (PLAYER.ceiling - p.y) * 1.2));
+    const x = p.x, y = p.y, z = p.z;
+    // Sub-stepped by the collision world, so nothing thin is jumped over.
+    ctx.collision.moveCapsule(body, h);
+    state.grounded = body.grounded;
+    const made = (p.x - x) * chargeDir.x + (p.y - y) * chargeDir.y + (p.z - z) * chargeDir.z;
+    chargeLeft -= h;
+    if (body.grounded && body.groundSurface === 'water' && p.y < 0.005) {
+      endCharge();
+      v.y = PLAYER.seaLift;
+      flying = jumped = true;
+      body.grounded = state.grounded = false;
+    } else if (made < chargeSpeed * h * PLAYER.chargeBlocked || chargeLeft <= 1e-9) endCharge();
+    if (p.y < -2.5) teleport(safe, state.yaw, state.pitch);
+  }
+
   function teleport(p: THREE.Vector3, yaw: number, pitch = 0): void {
+    chargeLeft = grace = 0;
     state.position.copy(p);
     previous.copy(p);
     safe.copy(p);
@@ -296,6 +373,7 @@ export function createPlayer(ctx: GameContext): { state: PlayerState; system: Sy
     alpha -= dt;
     health(dt);
     if (ctx.state.phase !== 'playing' || !state.alive) return;
+    if (chargeLeft > 0) return chargeStep(dt);
     const input = ctx.input;
     const p = state.position;
     const v = state.velocity;
@@ -349,8 +427,8 @@ export function createPlayer(ctx: GameContext): { state: PlayerState; system: Sy
     const mx = input.move.x;
     const my = input.move.y;
     const amount = Math.min(1, Math.hypot(mx, my));
-    // Firing drops to a walk, so a shot never waits for the sprint to end.
-    state.sprinting = input.sprint && my > 0.5 && !state.crouching && state.aim < 0.5 && !input.held('aim') && !input.held('fire');
+    // Firing drops to a walk, so a shot never waits for the sprint to end. A sword swings at a run.
+    state.sprinting = input.sprint && my > 0.5 && !state.crouching && state.aim < 0.5 && !input.held('aim') && !(input.held('fire') && !ctx.weapons?.blade);
     const sin = Math.sin(state.yaw);
     const cos = Math.cos(state.yaw);
 
@@ -491,7 +569,7 @@ export function createPlayer(ctx: GameContext): { state: PlayerState; system: Sy
       dip = Math.max(-0.3, dip + dipSpeed * h);
     }
     const speed = Math.hypot(state.velocity.x, state.velocity.z);
-    const wanted = state.grounded ? Math.min(1.5, speed / PLAYER.walk) * (1 - 0.85 * state.aim) : 0;
+    const wanted = state.grounded && chargeLeft <= 0 ? Math.min(1.5, speed / PLAYER.walk) * (1 - 0.85 * state.aim) : 0;
     bobAmount += (wanted - bobAmount) * Math.min(1, 10 * dt);
     const side = Math.sin(bobPhase) * 0.018 * bobAmount;
 
@@ -512,7 +590,7 @@ export function createPlayer(ctx: GameContext): { state: PlayerState; system: Sy
     camera.position.copy(state.eye);
     camera.position.y -= fallen * (body.height - PLAYER.eyeDrop - 0.35);
     camera.rotation.set(THREE.MathUtils.clamp(state.pitch + state.recoil.y, -PITCH_LIMIT, PITCH_LIMIT), state.yaw + state.recoil.x, fallen * 0.45 + bank, 'YXZ');
-    const wider = flying ? 2 + 14 * Math.min(1, state.velocity.length() / PLAYER.flyFast) : slide >= 0 ? 8 : state.sprinting && speed > PLAYER.walk ? 5 : 0;
+    const wider = chargeLeft > 0 ? 18 : flying ? 2 + 14 * Math.min(1, state.velocity.length() / PLAYER.flyFast) : slide >= 0 ? 8 : state.sprinting && speed > PLAYER.walk ? 5 : 0;
     kick += (wider - kick) * Math.min(1, 8 * dt);
     punch *= Math.exp(-6 * dt);
     const fov = THREE.MathUtils.lerp(settings.fov + kick + 5 * punch, settings.fov * 0.72, state.aim);
@@ -536,5 +614,10 @@ export function createPlayer(ctx: GameContext): { state: PlayerState; system: Sy
     if (ctx.state.phase !== 'menu' && ctx.state.phase !== 'extraction' && ctx.state.phase !== 'won') place(alpha / step, dt);
   }
 
-  return { state, system: { name: 'player', fixedUpdate, update } };
+  // A charge does not wait through a pause, or outlive play.
+  const off = ctx.events.on('state', (e) => {
+    if ((e.paused || e.phase !== 'playing') && chargeLeft > 0) endCharge();
+  });
+
+  return { state, system: { name: 'player', fixedUpdate, update, dispose: off } };
 }

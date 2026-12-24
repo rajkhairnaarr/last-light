@@ -2,6 +2,9 @@ import type { ButtonId } from './layout';
 
 const svg = (body: string, box = '0 0 32 32') => `<svg viewBox="${box}" aria-hidden="true">${body}</svg>`;
 
+/** The attack button with the sword in hand: blade, guard, grip and pommel. */
+export const SWORD_ICON = svg('<path class="fill" d="M27 4v5L14.5 21.5l-4-4L23 5z"/><path d="M7 16l9 9M11.5 20.5l-5 5M5.5 25.5l1 1"/>');
+
 export const ICONS: Record<ButtonId, string> = {
   // A round leaving the muzzle.
   fire: svg('<path class="fill" d="M11 27V14c0-4 2-8 5-10 3 2 5 6 5 10v13z"/><path d="M11 22h10"/>'),
