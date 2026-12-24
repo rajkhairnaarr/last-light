@@ -5,6 +5,7 @@ import { atmoUniforms, setSky } from '../render/atmosphere';
 import { createContact } from '../render/contact';
 import { createGroundMaterial } from '../render/ground';
 import { createLightRig } from '../render/lightRig';
+import { createFurnace } from '../render/furnace';
 import { createFire } from '../render/fire';
 import { type Emitter, type Halo, createGreens, createHalos, createMotes, createPuffs } from '../render/motion';
 import { createMist, type MistCard, updateMist } from '../render/mist';
@@ -25,7 +26,7 @@ import { createLayout, groundY } from './layout';
 import { DECK, ROOF, buildShip } from './ship';
 import { buildShore } from './shore';
 import { buildLighthouse, createSpectacle } from './spectacle';
-import { buildTemple } from './temple';
+import { buildTemple, furnaceFrame } from './temple';
 import { type StandIn, createStandins } from './standins';
 
 const MIST: MistCard[] = [
@@ -63,7 +64,7 @@ export function createLevel(ctx: GameContext): LevelData {
   buildBoat(launch, boatHalos, sway, halos, col);
   buildPlank(plank, col);
   buildLighthouse(dock, glow, halos);
-  const temple = buildTemple(glow, halos, puffs, col);
+  const temple = buildTemple(glow, halos, col);
   const greens = mergeGeometries([dress({ ship, wood, dock, sway, halos, puffs, col }), ...temple.greens], false)!;
   bounds(col);
 
@@ -92,7 +93,8 @@ export function createLevel(ctx: GameContext): LevelData {
   const templeRock = new THREE.Mesh(temple.rock, later), templeStone = new THREE.Mesh(temple.stone, later);
   templeRock.name = 'temple-rock'; templeStone.name = 'temple';
   templeRock.matrixAutoUpdate = templeStone.matrixAutoUpdate = false;
-  root.add(templeRock, templeStone, createFire(temple.fires));
+  const furnace = createFurnace(furnaceFrame());
+  root.add(templeRock, templeStone, createFire(temple.fires), furnace.group);
 
   const extra = createSpectacle(walls, [temple.fall]);
   const water = createWater(), shoreMap = bakeShoreMap([...solids, swayMesh, boatMesh, ...cliffs].map((m) => m.geometry), extra.feet);
@@ -149,6 +151,7 @@ export function createLevel(ctx: GameContext): LevelData {
     update(t, dt) {
       updateMist(ctx.quality?.tier ?? 'medium', dt);
       wonder.update(ctx, dt);
+      furnace.update(ctx, dt);
       shower.update(ctx, dt);
       atmoUniforms.uDrift.value = 0.006 * Math.sin(t * 0.012);
     },

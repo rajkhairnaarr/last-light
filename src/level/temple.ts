@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Fall } from '../render/life';
-import type { Emitter, Halo } from '../render/motion';
+import type { Halo } from '../render/motion';
 import { Colliders, Geo, type Tone } from './geo';
 import { hash2, lerp, noise2, ridge2, smooth } from './noise';
 import { tuft } from './props';
@@ -12,10 +12,14 @@ import { rockGeometry } from './shore';
  */
 export const TEMPLE = { x: -34, y: 24, z: -82, yaw: 0.6 };
 const RX = 13, RZ = 17, FLOOR = 0.9, TALL = 6.2;
+/** Middle and radius of the furnace ring, in the temple's own space. */
+const RING = { y: FLOOR + 4.1, z: -9.4, r: 3.2 };
 const STONE: Tone = [0.40, 0.375, 0.335], WORN: Tone = [0.47, 0.44, 0.39], DARK: Tone = [0.24, 0.225, 0.205], GOLD: Tone = [0.62, 0.40, 0.13], CLAY: Tone = [0.34, 0.15, 0.09];
 
 const place = new THREE.Matrix4().makeRotationY(TEMPLE.yaw).setPosition(TEMPLE.x, TEMPLE.y, TEMPLE.z);
 export const templePoint = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z).applyMatrix4(place);
+
+export const furnaceFrame = (): THREE.Matrix4 => place.clone().multiply(new THREE.Matrix4().makeTranslation(0, RING.y, RING.z));
 
 /** The hanging rock: a level lawn, a ragged rim, and below it a keel drawn out into long teeth. */
 function island(around: number, top: number, under: number): THREE.BufferGeometry {
@@ -73,7 +77,7 @@ function shaft(r: number, h: number, cut = 0): THREE.BufferGeometry {
 
 export interface Temple { rock: THREE.BufferGeometry; stone: THREE.BufferGeometry; greens: THREE.BufferGeometry[]; fall: Fall; fires: { at: THREE.Vector3; size: number }[] }
 
-export function buildTemple(glow: Geo, halos: Halo[], puffs: Emitter[], out: Colliders): Temple {
+export function buildTemple(glow: Geo, halos: Halo[], out: Colliders): Temple {
   const g = new Geo(), rock = new Geo(true), col = new Colliders();
   rock.add(island(72, 7, 20), [1, 1, 1]);
   col.add(island(28, 5, 8), 'rock');
@@ -124,11 +128,16 @@ export function buildTemple(glow: Geo, halos: Halo[], puffs: Emitter[], out: Col
     slab(side, r / 4 - (r ? 0 : 0.06), (r + 1) / 4, back, 4.0, hash2(r, side + 2, 821) > 0.5 ? CLAY : [0.29, 0.14, 0.09]);
   }
 
-  // The sun ring. Seen from the front steps the sunset stands in it.
-  const ringY = FLOOR + 4.1, R = 3.2, ringZ = -9.4;
+  // The ring of the quantum furnace. Seen from the front steps the sunset stands in it. What turns and burns is in render/furnace.ts.
+  const ringY = RING.y, R = RING.r, ringZ = RING.z;
   g.box(0, FLOOR, ringZ, 4.6, 0.5, 1.5, STONE); g.box(0, FLOOR + 0.5, ringZ, 3.2, 0.42, 1.1, WORN);
   g.add(new THREE.TorusGeometry(R, 0.3, 10, 64), GOLD, { y: ringY, z: ringZ });
-  g.add(new THREE.TorusGeometry(R - 0.62, 0.07, 6, 56), GOLD, { y: ringY, z: ringZ });
+  // Dark clamps on the gold, each with a cold slit of light.
+  for (let i = 0; i < 8; i++) {
+    const a = (i + 0.5) * (Math.PI / 4), c = Math.cos(a), s = Math.sin(a);
+    g.add(new THREE.BoxGeometry(0.86, 0.62, 0.92), [0.055, 0.062, 0.07], { x: c * R, y: ringY + s * R, z: ringZ, rz: a });
+    for (const f of [-1, 1]) glow.add(new THREE.BoxGeometry(0.5, 0.07, 0.03).rotateZ(a).translate(c * R, ringY + s * R, ringZ + f * 0.47).applyMatrix4(place), [0.5, 1.7, 2.6]);
+  }
   for (let i = 0; i < 24; i++) {
     const a = (i * Math.PI) / 12, c = Math.cos(a), s = Math.sin(a), far = R + (i % 2 ? 0.75 : 1.35);
     if (s < -0.8 || i === 4 || i === 5) continue; // the stand, and two rays that broke off
@@ -137,20 +146,20 @@ export function buildTemple(glow: Geo, halos: Halo[], puffs: Emitter[], out: Col
   col.box(0, FLOOR, ringZ, 4.6, 0.92, 1.5, 'concrete');
   for (let i = 0; i < 16; i++) { const a = (i * Math.PI) / 8, b = new THREE.BoxGeometry(1.35, 0.6, 0.6); b.rotateZ(a + Math.PI / 2).translate(Math.cos(a) * R, ringY + Math.sin(a) * R, ringZ); col.add(b, 'metal'); }
 
-  // The fire that never went out, and a bowl each side of the steps.
+  // A bowl of fire each side of the steps.
   const fires: Temple['fires'] = [];
   const bowl = (x: number, y: number, z: number, k: number) => {
     g.cyl(x, y, z, 0.5 * k, 0.2 * k, STONE, 12); g.cyl(x, y + 0.2 * k, z, 0.26 * k, 0.75 * k, WORN, 12, 0.2 * k); g.cyl(x, y + 0.95 * k, z, 0.24 * k, 0.4 * k, GOLD, 16, 0.78 * k);
     glow.add(new THREE.SphereGeometry(0.62 * k, 12, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.3, 1).applyMatrix4(new THREE.Matrix4().makeTranslation(x, y + 1.3 * k, z).premultiply(place)), [3.6, 1.25, 0.28]);
     col.cyl(x, y, z, 0.5 * k, 1.4 * k, 'concrete', 8);
     const p = templePoint(x, y + 1.9 * k, z);
-    halos.push({ x: p.x, y: p.y, z: p.z, size: k > 1 ? 9 : 6 * k, color: [1.5, 0.66, 0.2], pulse: 0.25 });
+    halos.push({ x: p.x, y: p.y, z: p.z, size: 6 * k, color: [1.5, 0.66, 0.2], pulse: 0.25 });
     fires.push({ at: templePoint(x, y + 1.32 * k, z), size: 1.7 * k });
     return p;
   };
-  const flame = bowl(0, FLOOR, -6.2, 1.25);
+  const core = templePoint(0, ringY, ringZ);
+  halos.push({ x: core.x, y: core.y, z: core.z, size: 11, color: [0.16, 0.5, 0.85], pulse: 0.2 });
   bowl(-3.6, 0, 6.6, 0.8); bowl(3.6, 0, 6.6, 0.8);
-  puffs.push({ at: [flame.x, flame.y + 1.6, flame.z], n: 5, go: [2.2, 5.5, 1.2], from: 0.5, to: 2.6, life: 6, a: 0.22, white: 0 });
 
   // What fell lies where it fell.
   const drum = (x: number, z: number, y: number, len: number, ry: number, lean = 0) => {

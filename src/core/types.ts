@@ -99,6 +99,8 @@ export interface PlayerState {
 /** In free flight, and a way to start in it. */
   flying?: boolean;
   soar?(): void;
+  /** Thrown through the air along a unit direction; the speed (m/s) dies away over a few seconds. */
+  fling?(along: THREE.Vector3, speed: number): void;
   revive(): void;
 }
 

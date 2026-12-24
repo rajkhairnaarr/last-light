@@ -30,6 +30,7 @@ const SETS = {
     { eye: [2.2, 4.85, -14], yaw: 0.25, pitch: 0.18, bots: [], bare: 1 }, { eye: [3, 22, 24], yaw: 0.3, pitch: 0, bots: [], bare: 1 },
     { eye: [-15, 29, -52], yaw: 0.55, pitch: -0.05, bots: [], bare: 1 }, { eye: [-27.2, 25.7, -72.1], yaw: 0.6, pitch: 0.12, bots: [], bare: 1 },
     { eye: [-33.1, 26.6, -80.7], yaw: 0.6, pitch: 0.08, bots: [], bare: 1 }, { eye: [-55, 27, -64], yaw: -0.9, pitch: -0.02, bots: [], bare: 1 },
+    { eye: [-36.2, 27.4, -85.2], yaw: 0.6, pitch: 0.2, bots: [], bare: 1 }, { eye: [-44, 29, -98], yaw: 3.75, pitch: 0, bots: [], bare: 1 },
     { eye: [16.5, 3.2, -48], yaw: 1.0, pitch: 0.18, bots: [], bare: 1 }, { eye: [-45, 33, -106], yaw: 3.6, pitch: -0.25, bots: [], bare: 1 },
   ],
   rock: [

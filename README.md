@@ -9,7 +9,7 @@ Five waves of robots, each with a saved checkpoint: the foredeck (7 robots), the
 
 **Free roam** on the title screen has no objectives: fly, walk and shoot as you like. Robots leave you alone until you fire, nothing can hurt you, and your saved run is not touched.
 
-Look up: beside the sunset a ruined temple hangs in the sky. You can fly there and land.
+Look up: beside the sunset a ruined temple hangs in the sky. You can fly there and land. The ring at its back is a quantum furnace: fly through it and it throws you out over the world.
 
 ## Run it
 ```

@@ -111,6 +111,13 @@ export function createPlayer(ctx: GameContext): { state: PlayerState; system: Sy
     recoil: new THREE.Vector2(), health: HEALTH.max, maxHealth: HEALTH.max, alive: true, teleport,
     hurt, revive,
     soar() { flying = true; body.grounded = state.grounded = false; },
+    fling(along, speed) {
+      flying = true;
+      body.grounded = state.grounded = false;
+      surge.copy(along).multiplyScalar(speed);
+      state.velocity.copy(surge);
+      punch = 1.6;
+    },
   };
   const body: CapsuleMove = {
     position: state.position, velocity: state.velocity, radius: PLAYER.radius, height: PLAYER.standHeight,
@@ -119,6 +126,8 @@ export function createPlayer(ctx: GameContext): { state: PlayerState; system: Sy
 
   const previous = new THREE.Vector3();
   const safe = new THREE.Vector3();
+  /** What is left of a throw. */
+  const surge = new THREE.Vector3();
   const rayFrom = new THREE.Vector3();
   const up = new THREE.Vector3(0, 1, 0);
   const down = new THREE.Vector3(0, -1, 0);
@@ -245,6 +254,7 @@ export function createPlayer(ctx: GameContext): { state: PlayerState; system: Sy
     state.grounded = body.grounded = true;
     state.crouching = state.sprinting = false;
     body.height = PLAYER.standHeight;
+    surge.set(0, 0, 0);
     stepOffset = dip = dipSpeed = bobAmount = stride = coyote = buffered = alpha = punch = 0;
     jumped = crouchHeld = flying = false;
     hold = 0;
@@ -354,11 +364,14 @@ export function createPlayer(ctx: GameContext): { state: PlayerState; system: Sy
       const top = THREE.MathUtils.lerp(input.sprint && my > 0.5 ? PLAYER.flyFast : PLAYER.flySpeed, PLAYER.flyAimSpeed, state.aim);
       const flat = Math.cos(state.pitch);
       const ease = 1 - Math.exp(-PLAYER.flyEase * dt);
-      v.x += ((mx * cos - my * sin * flat) * top - v.x) * ease;
-      v.z += ((-mx * sin - my * cos * flat) * top - v.z) * ease;
+      // A throw is added on top and wears off, so the stick steers all through it.
+      surge.multiplyScalar(Math.exp(-0.75 * dt));
+      v.x += ((mx * cos - my * sin * flat) * top + surge.x - v.x) * ease;
+      v.z += ((-mx * sin - my * cos * flat) * top + surge.z - v.z) * ease;
       const climb = (holding ? PLAYER.flyUp : 0) - (wantCrouch ? PLAYER.flyUp : 0);
-      v.y += (my * Math.sin(state.pitch) * top + climb - v.y) * ease;
+      v.y += (my * Math.sin(state.pitch) * top + climb + surge.y - v.y) * ease;
     } else {
+      surge.set(0, 0, 0);
       const top = state.crouching ? PLAYER.crouch : state.sprinting ? PLAYER.sprint : THREE.MathUtils.lerp(PLAYER.walk, PLAYER.aim, state.aim);
       const scale = state.sprinting && amount > 0 ? top / amount : top;
       let wx = (mx * cos - my * sin) * scale;

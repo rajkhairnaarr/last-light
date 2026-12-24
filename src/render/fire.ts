@@ -29,6 +29,6 @@ export function createFire(list: { at: THREE.Vector3; size: number }[]): THREE.M
         gl_FragColor = vec4(mix(vec3(1.5, 0.32, 0.05), vec3(3.2, 1.7, 0.55), smoothstep(0.25, 1.0, body) * (1.0 - y * 0.6)) * a, 1.0);
       }`,
   }));
-  m.name = 'fire'; m.renderOrder = 11; m.frustumCulled = false; m.matrixAutoUpdate = false;
+  m.name = 'fire'; m.renderOrder = 12.5; m.frustumCulled = false; m.matrixAutoUpdate = false;
   return m;
 }
