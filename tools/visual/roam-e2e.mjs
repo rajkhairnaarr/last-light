@@ -69,7 +69,8 @@ try {
         else if (bot.airSwung && bot.calmAfterSwing === null && t > 3) bot.calmAfterSwing = ctx.enemies.world.provokedAt < 0;
         return;
       }
-      if (t < 16) {
+      // And down once more later: a charge can leave the player in flight, and a person would land.
+      if (t < 16 || (t > 34 && t < 46)) {
         p.pitch = -0.15;
         p.yaw = t < 12 ? 0 : (t - 12) * 1.5;
         bot.crouch = !p.grounded;
