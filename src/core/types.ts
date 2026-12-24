@@ -160,6 +160,8 @@ export interface WeaponsApi {
   reset(): void;
   /** The sword is the weapon: no ammunition, no aiming, no reload, nothing to swap to. */
   readonly blade?: boolean;
+  /** With the sword: whoever the next attack would go for. */
+  readonly aimed?: TargetView | null;
 }
 
 /* ---------- saved progress ---------- */

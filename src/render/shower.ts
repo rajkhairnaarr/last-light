@@ -119,8 +119,8 @@ export function createShower(): { group: THREE.Group; update(ctx: GameContext, d
         float near = texture2D(uSheet, vec2(a * 3.0, (v * 1.3) / (3.4 * uStretch) + uRun.x)).r;
         float mid = texture2D(uSheet, vec2(a * 6.0 + 0.37, (v * 4.2) / (6.5 * uStretch) + uRun.y)).g;
         float far = uFine > 0.5 ? texture2D(uSheet, vec2(a * 9.0 + 0.71, (v * 11.0) / (10.0 * uStretch) + uRun.z)).b : 0.0;
-        float rain = (near * 0.7 + mid * 0.95 + far * 0.85) * pole * (0.55 + 0.9 * veil) * uOpen;
-        float fog = (0.07 + 0.2 * veil) * smoothstep(-0.7, 0.05, dir.y) * smoothstep(0.75, 0.2, dir.y) * mix(0.4, 1.0, uOpen);
+        float rain = (near * 0.16 + mid * 0.55 + far * 0.7) * pole * (0.55 + 0.9 * veil) * uOpen;
+        float fog = (0.05 + 0.13 * veil) * smoothstep(-0.7, 0.05, dir.y) * smoothstep(0.75, 0.2, dir.y) * mix(0.4, 1.0, uOpen);
         float cover = 1.0 - (1.0 - fog) * (1.0 - rain * 0.55);
         gl_FragColor = vec4(vLight * (fog * 0.9 + rain), cover);
       }`,
@@ -183,7 +183,8 @@ export function createShower(): { group: THREE.Group; update(ctx: GameContext, d
       const turn = Math.asin(THREE.MathUtils.clamp(last.x * ahead.z - last.z * ahead.x, -1, 1)) / Math.max(dt, 0.004);
       last.copy(ahead);
       const flying = ctx.state.phase === 'playing' && player.flying, speed = flying ? v.length() : 0;
-      lens.wet = ease(lens.wet, open * (flying ? 0.4 : 0.25), open ? 0.8 : 0.5);
+      // The glass stays dry: drops on it hid the view.
+      lens.wet = 0;
       lens.rush = ease(lens.rush, THREE.MathUtils.smoothstep(speed, 7, 26), 4);
       lens.slide = ease(lens.slide, flying ? THREE.MathUtils.clamp(v.dot(right) / 24 + turn * 0.16, -1, 1) : 0, 7);
     },

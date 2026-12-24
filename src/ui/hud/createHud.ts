@@ -20,7 +20,7 @@ export function bearing(yaw: number, dx: number, dz: number): number {
 /** Crosshair, ammo (guns only), health, hit marker and direction arcs, in plain DOM over the canvas. */
 export function createHud(ctx: GameContext, weapons: WeaponsApi) {
   const root = document.createElement('div');
-  root.className = 'hud';
+  root.className = weapons.blade ? 'hud blade' : 'hud';
   root.hidden = true;
   root.setAttribute('aria-hidden', 'true');
   root.innerHTML = `
@@ -104,6 +104,7 @@ export function createHud(ctx: GameContext, weapons: WeaponsApi) {
   let shownReserve = -1;
   let shownWeapon = -1;
   let shownHealth = -1;
+  let healthLeft = 0;
   let shownReload = -1;
 
   function refresh(): void {
@@ -211,12 +212,16 @@ export function createHud(ctx: GameContext, weapons: WeaponsApi) {
 
     if (!blade) updateAmmo();
     const hp = Math.ceil(player.health);
+    // Seen when it changes, then out of the way. Low, it stays.
+    healthLeft -= dt;
     if (hp !== shownHealth) {
+      healthLeft = 2.5;
       shownHealth = hp;
       health.hidden = hp >= player.maxHealth;
       health.classList.toggle('low', hp <= 35);
       healthFill.style.scale = `${hp / player.maxHealth} 1`;
     }
+    health.classList.toggle('said', healthLeft <= 0 && hp > 35);
 
     updateArcs(hurts, dt, 0);
     // A warning is for what cannot be seen.

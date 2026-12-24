@@ -109,7 +109,7 @@ export function createLevel(ctx: GameContext): LevelData {
   tiered([water], (lite) => createWaterMaterial(shoreMap, lite));
   later.dispose();
   puffs.push(...extra.puffs);
-  root.add(createHalos(halos), createPuffs(puffs), createMotes(170));
+  root.add(createHalos(halos), createPuffs(puffs), createMotes(90));
   root.add(createSky(), water, createContact(col.feet), createMist([...MIST, ...extra.mist]), extra.group);
   const wonder = createWonder();
   const shower = createShower();

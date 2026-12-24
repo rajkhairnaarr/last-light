@@ -3,7 +3,7 @@ import type { GameContext } from '../../core/types';
 import { inFront } from './parts';
 import { bladeMaterial, buildArc, buildBlade, buildCut, buildFlames, buildHilt, buildRush, fireUniforms } from './sword';
 
-const VIEW_FOV = 58, SCALE = 0.60, CUTS = 4, CUT_TIME = 0.42;
+const VIEW_FOV = 58, SCALE = 0.54, CUTS = 4, CUT_TIME = 0.42;
 /** Seconds: raise, cut, stay, and come back to rest. */
 const T = { raise: 0.09, cut: 0.13, stay: 0.07, back: 0.30, arc: 0.36 };
 
@@ -15,7 +15,9 @@ function pose(at: V3, blade: V3, broad: V3 = [1, 0, 0]): Pose {
   return { at: new THREE.Vector3(...at), turn: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, new THREE.Vector3().crossVectors(x, y))) };
 }
 const REST = pose([0.33, -0.27, -0.62], [-0.30, 0.90, -0.34]);
-const FLY = pose([0.37, -0.25, -0.60], [-0.12, 0.72, -0.62], [1, 0.1, 0]);
+const FLY = pose([0.42, -0.31, -0.62], [-0.10, 0.66, -0.70], [1, 0.1, 0]);
+/** Nothing about: low at the side, and the view is all there is. */
+const CALM = pose([0.50, -0.42, -0.62], [0.10, 0.52, -0.82], [1, 0.1, 0]);
 /** Held out like a spear, point at the crosshair. */
 const SPEAR = pose([0.21, -0.185, -0.50], [-0.30, 0.22, -0.92], [0.8, 0.6, 0]);
 /** Start, middle and end of the three cuts, and the tilt of their track. */
@@ -43,7 +45,7 @@ export function createSwordView(ctx: GameContext) {
   ctx.scene.add(root, light, ...cuts.map((c) => c.mesh));
 
   type Stage = 'rest' | 'raise' | 'spear' | 'cut' | 'back';
-  let stage: Stage = 'rest', t = 0, combo = 0, nextCut = 0, flash = 0, bob = 0, bobPhase = 0, lastYaw = 0, lastPitch = 0, air = 0;
+  let stage: Stage = 'rest', t = 0, combo = 0, nextCut = 0, flash = 0, bob = 0, bobPhase = 0, lastYaw = 0, lastPitch = 0, air = 0, quiet = 0, resting = false;
   const now: Pose = { at: REST.at.clone(), turn: REST.turn.clone() }, start: Pose = { at: REST.at.clone(), turn: REST.turn.clone() };
   const idle: Pose = { at: new THREE.Vector3(), turn: new THREE.Quaternion() };
   const sway = new THREE.Vector2(), drag = new THREE.Vector3(), was = new THREE.Vector3(), tip = new THREE.Vector3(), v = new THREE.Vector3(), q = new THREE.Quaternion();
@@ -59,6 +61,9 @@ export function createSwordView(ctx: GameContext) {
     air += ((player.flying ? 1 : 0) - air) * Math.min(1, 5 * dt);
     idle.at.lerpVectors(REST.at, FLY.at, air);
     idle.turn.slerpQuaternions(REST.turn, FLY.turn, air);
+    quiet += ((resting ? 1 : 0) - quiet) * Math.min(1, (resting ? 1.6 : 9) * dt);
+    idle.at.lerp(CALM.at, quiet);
+    idle.turn.slerp(CALM.turn, quiet);
     const c = CUT[combo];
     if (stage === 'raise') mix(start, c.from, ease(t / T.raise));
     else if (stage === 'spear') mix(start, SPEAR, ease(t / 0.10));
@@ -96,7 +101,7 @@ export function createSwordView(ctx: GameContext) {
     const wind = v.clone().add(new THREE.Vector3().copy(player.velocity).applyQuaternion(q).multiplyScalar(-0.012).clampLength(0, 0.5));
     drag.lerp(wind, 1 - Math.exp(-14 * dt));
     fire.uDrag.value.copy(drag);
-    const hot = stage === 'spear' ? 2 : stage === 'raise' || stage === 'cut' ? 1.8 : 1;
+    const hot = stage === 'spear' ? 2 : stage === 'raise' || stage === 'cut' ? 1.8 : 0.9 - 0.5 * quiet;
     fire.uHeat.value += (hot - fire.uHeat.value) * Math.min(1, 9 * dt);
 
     sweep.value = Math.min(1, sweep.value + dt / T.arc);
@@ -132,6 +137,8 @@ export function createSwordView(ctx: GameContext) {
   }
 
   return {
+    /** Peaceful flight: the sword goes low. */
+    rest(on: boolean): void { resting = on; },
     /** Every frame in play, after the camera has moved. */
     place,
     /** A cut begins. With `charge` the blade is held forward until `strike`. */

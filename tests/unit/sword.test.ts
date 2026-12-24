@@ -339,6 +339,20 @@ describe('the sword', () => {
     expect(t.swings.map((s) => s.combo)).toEqual([0, 1]);
   });
 
+  it('turns the view to whoever is charged, unless the player looks elsewhere', () => {
+    const off = (look: number) => {
+      const t = setup([robot(4, 0, -26)]);
+      t.tap();
+      t.run(0.05);
+      t.player.yaw += look;
+      const was = t.player.yaw;
+      t.arrive();
+      return t.player.yaw - was;
+    };
+    expect(off(0)).toBeLessThan(-0.05);
+    expect(off(0.3)).toBeCloseTo(0, 9);
+  });
+
   it('swings once for a finger that stays down a moment', () => {
     const t = setup();
     t.input.press('fire');

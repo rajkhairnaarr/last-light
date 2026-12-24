@@ -27,6 +27,10 @@ const SETS = {
     { eye: [2.2, 4.85, -14], yaw: 0, pitch: -0.04, bots: [[1.6, -22, Math.PI, 1, 0]], cut: [0, true, 0.15, -1] }, { eye: [2.2, 4.85, -14], yaw: 0, pitch: -0.04, bots: [[2.2, -16.4, Math.PI, 1, 0]], cut: [0, false, 0.09, 0.07] },
     { eye: [2.2, 4.85, -14], yaw: 0, pitch: -0.04, bots: [[2.2, -16.4, Math.PI, 1, 0]], cut: [1, false, 0.09, 0.10] }, { eye: [2.2, 4.85, -14], yaw: 0, pitch: -0.04, bots: [[2.2, -16.4, Math.PI, 1, 0]], cut: [2, false, 0.09, 0.14] },
   ],
+  clear: [
+    { eye: [-8, 33, -40], yaw: 0.35, pitch: -0.12, bots: [], play: 1 }, { eye: [4, 20, 10], yaw: 0.2, pitch: -0.2, bots: [[1.6, -22, Math.PI, 1, 0]], play: 1 },
+    { eye: [2.2, 4.85, -14], yaw: 0, pitch: -0.04, bots: [[1.6, -22, Math.PI, 1, 0]], play: 1 }, { eye: [24, 14, 6], yaw: 0.9, pitch: -0.12, bots: [], play: 1 },
+  ],
   deck: [
     { eye: [2.9, 4.85, 28.6], yaw: 0.1, pitch: -0.18, bots: [], bare: 1 }, { eye: [2.2, 4.85, -10], yaw: 0.2, pitch: -0.25, bots: [], bare: 1 },
     { eye: [18, 3.3, 9.5], yaw: -1.6, pitch: -0.2, bots: [], bare: 1 }, { eye: [2.9, 4.85, -6], yaw: 2.9, pitch: -0.3, bots: [], bare: 1 },
@@ -90,6 +94,13 @@ for (const s of SETS[what] ?? []) {
     ctx.pipeline.render = render;
     ctx.input.held = (a) => (a === 'aim' ? !!s.aim : a === 'fire' ? !!s.fire : held(a));
     engine.step(1 / 240);
+    if (s.play) {
+      ctx.pipeline.render = () => {};
+      if (s.bots.length) ctx.run.stage = 'fight';
+      const at = p.position.clone(), step = ctx.enemies.world; step.maxShooters = 0;
+      for (let i = 0; i < 330; i++) { p.position.copy(at); p.velocity.set(0, 0, 0); engine.step(1 / 30); }
+      ctx.pipeline.render = render; engine.step(1 / 240);
+    }
     const sword = window.__sword ?? ctx.weapons.view;
     if (s.cut && sword) {
       ctx.pipeline.render = () => {};
@@ -100,6 +111,7 @@ for (const s of SETS[what] ?? []) {
     }
     ctx.input.held = held;
   }, s);
+  if (s.play) { await page.waitForTimeout(900); console.log(await page.evaluate(() => { const e = document.querySelector('.ctl-stick'); return `${document.querySelector('.ctl-root').className} | ${e.className} ${getComputedStyle(e).opacity}`; })); }
   shots.push(await page.screenshot());
 }
 const rows = Math.ceil(shots.length / 2);

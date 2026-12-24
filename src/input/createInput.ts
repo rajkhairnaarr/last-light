@@ -11,6 +11,9 @@ import { STICK_RADIUS } from './joystick';
 import { createTouchRouter } from './touchRouter';
 import './controls.css';
 
+/** Seconds of play with the controls drawn in full. */
+const SETTLE = 9;
+
 export function createInput(ctx: Omit<GameContext, 'input'>): { state: InputState; system: System } {
   const coarse = window.matchMedia?.('(pointer: coarse)').matches ?? navigator.maxTouchPoints > 0;
   const state = createInputState(coarse ? 'touch' : 'mouse');
@@ -38,6 +41,7 @@ export function createInput(ctx: Omit<GameContext, 'input'>): { state: InputStat
 
   const probe = createInsetProbe(ctx.ui);
 
+  let settled = 0;
   let portrait = false;
   let scale = 1;
   /** The fire button shows the sword. */
@@ -244,7 +248,10 @@ export function createInput(ctx: Omit<GameContext, 'input'>): { state: InputStat
       bindGyro();
       refresh();
     },
-    update() {
+    update(dt) {
+      // The rings are for finding the controls. Once a run is under way only the signs stay, for the view.
+      settled = ctx.state.phase === 'playing' ? settled + dt : 0;
+      root.classList.toggle('settled', settled > SETTLE && !ctx.state.paused && !shot);
       // Toggles can be cleared by the game (jump, sprint, keyboard).
       if (root.hidden) return;
       els.aim.classList.toggle('on', state.held('aim'));

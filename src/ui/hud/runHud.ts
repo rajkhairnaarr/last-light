@@ -23,7 +23,7 @@ export function createRunHud(ctx: GameContext, hud: HTMLElement) {
   const heading = note.firstElementChild as HTMLElement, text = note.lastElementChild as HTMLElement;
   const arrow = marker.firstElementChild as HTMLElement, distance = marker.lastElementChild as HTMLElement;
   const at = new THREE.Vector3(), v = new THREE.Vector3();
-  let shown = -1, left = 0, gotLeft = 0, line = '', meters = -1, scene = 0, closing = -1, held = 0;
+  let shown = -1, left = 0, gotLeft = 0, line = '', meters = -1, scene = 0, closing = -1, held = 0, waveLeft = 0;
   /** Where the words of the message are, so the marker can keep out of them. */
   const words = { left: 0, right: 0, bottom: 0 };
   const range = document.createRange();
@@ -77,7 +77,8 @@ export function createRunHud(ctx: GameContext, hud: HTMLElement) {
     if (run.stage === 'escape' || run.stage === 'ready' || run.stage === 'clear') { at.copy(run.area); return run.stage === 'escape'; }
     if (run.stage !== 'fight') return false;
     let best = Infinity;
-    const eye = ctx.player.eye;
+    const eye = ctx.player.eye, next = ctx.weapons.aimed;
+    if (next?.alive) { at.copy(next.head); at.y += 0.45; return true; }
     for (const t of ctx.enemies.targets) {
       if (!t.alive) continue;
       const d = t.chest.distanceTo(eye);
@@ -97,7 +98,7 @@ export function createRunHud(ctx: GameContext, hud: HTMLElement) {
     v.copy(at).applyMatrix4(camera.matrixWorldInverse);
     const ahead = v.z < -0.1;
     v.copy(at).project(camera);
-    const inside = ahead && Math.abs(v.x) < 0.86 && Math.abs(v.y) < 0.8;
+    const inside = ahead && Math.abs(v.x) < 0.86 && v.y > -0.72 && v.y < 0.8;
     const d = Math.round(at.distanceTo(ctx.player.eye));
     let x = (v.x * 0.5 + 0.5) * w, y = (0.5 - v.y * 0.5) * h;
     if (!inside) {
@@ -111,12 +112,15 @@ export function createRunHud(ctx: GameContext, hud: HTMLElement) {
     // Under a message rather than through it (the arrow reaches 27 px up).
     if (left > 0 && x > words.left - 34 && x < words.right + 34 && y < words.bottom + 30) y = words.bottom + 30;
     // A robot close by and in view needs no pointing at.
-    held = inside && d < 16 && ctx.run.stage === 'fight' ? Math.max(0, held - 4 * dt) : Math.min(1, held + 4 * dt);
+    const lock = !!ctx.weapons.aimed?.alive && ctx.run.stage === 'fight';
+    held = !lock && inside && d < 16 && ctx.run.stage === 'fight' ? Math.max(0, held - 4 * dt) : Math.min(1, held + 4 * dt);
     marker.style.opacity = String(Math.round(held * 10) / 10);
     marker.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
     marker.classList.toggle('off', !inside);
+    marker.classList.toggle('lock', lock);
     marker.classList.toggle('boat', ctx.run.stage === 'escape');
-    if (d !== meters) { meters = d; distance.textContent = `${d} m`; }
+    const far = ctx.run.stage === 'escape' ? d : -1;
+    if (far !== meters) { meters = far; distance.textContent = far < 0 ? '' : `${far} m`; }
   }
 
   return {
@@ -135,7 +139,10 @@ export function createRunHud(ctx: GameContext, hud: HTMLElement) {
       if (gotLeft > 0 && (gotLeft -= dt) <= 0) got.classList.remove('on');
       const next = run.stage === 'idle' || run.stage === 'ready' || run.stage === 'roam' ? '' : run.stage === 'escape' ? 'Reach the boat'
         : run.stage === 'clear' ? `Wave ${run.wave + 1} clear` : `Wave ${run.wave + 1} / ${run.waves}  ·  ${run.left} left`;
-      if (next !== line) { line = next; wave.textContent = next; wave.hidden = !next; }
+      // Said when it changes, then out of the picture. The boat stays: it is the one thing left to do.
+      waveLeft -= dt;
+      if (next !== line) { line = next; wave.textContent = next; wave.hidden = !next; waveLeft = 3; }
+      wave.classList.toggle('said', waveLeft <= 0 && run.stage !== 'escape');
       if (phase === 'playing') mark(dt);
       else marker.hidden = true;
     },

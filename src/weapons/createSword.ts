@@ -93,6 +93,9 @@ export function createSword(ctx: GameContext): { api: WeaponsApi; aimAssist: Sys
   const tracer = createTracer();
   const probe = createShotResult();
   const check: TargetHit = { id: -1, distance: 0, point: new THREE.Vector3(), normal: new THREE.Vector3(), headshot: false };
+  /** Whoever an attack would go for now, for the mark on the screen. */
+  const next: Mark = { provider: null, view: null, id: -1 };
+  let lookAgain = 0;
   const mark: Mark = { provider: null, view: null, id: -1 };
   const eye = new THREE.Vector3(), heart = new THREE.Vector3(), forward = new THREE.Vector3();
   /** Where the charge is heading, and the way there. */
@@ -124,6 +127,7 @@ export function createSword(ctx: GameContext): { api: WeaponsApi; aimAssist: Sys
   const api: WeaponsApi = {
     list,
     blade: true,
+    get aimed() { return next.view; },
     get current() { return 0; },
     set current(_: number) { /* there is only the sword */ },
     reloading: false,
@@ -173,16 +177,23 @@ export function createSword(ctx: GameContext): { api: WeaponsApi; aimAssist: Sys
   /** The view follows the charge, so whoever is cut is in the middle of it. */
   function face(dt: number): void {
     const p = ctx.player, k = 1 - Math.exp(-SWORD.turn * dt);
-    if (!live()) return;
+    // The player's own hand wins: any look of theirs ends it for this charge.
+    if (Math.abs(p.yaw - leftYaw) > 0.002 || Math.abs(p.pitch - leftPitch) > 0.002) following = false;
+    if (!following || !live()) return;
     to.subVectors(mark.view!.chest, eye);
     const flat = Math.hypot(to.x, to.z);
     if (flat < 1) return;
     p.yaw += (THREE.MathUtils.euclideanModulo(Math.atan2(-to.x, -to.z) - p.yaw + Math.PI, Math.PI * 2) - Math.PI) * k;
     p.pitch += (THREE.MathUtils.clamp(Math.atan2(to.y, flat), -1.2, 1.2) - p.pitch) * k;
+    leftYaw = p.yaw;
+    leftPitch = p.pitch;
   }
 
   function swing(): void {
     const player = ctx.player;
+    following = true;
+    leftYaw = player.yaw;
+    leftPitch = player.pitch;
     buffer = 0;
     queued = false;
     timer = 0;
@@ -269,6 +280,8 @@ export function createSword(ctx: GameContext): { api: WeaponsApi; aimAssist: Sys
   let auto = false;
   /** Held at the last frame, so its press has been counted: one tap is one swing. */
   let holding = false;
+  /** Whether the view still follows the charge, and where it was left. */
+  let following = true, leftYaw = 0, leftPitch = 0;
   function tryStart(): void {
     if (mode !== Mode.Idle || cooldown > 1e-6 || ctx.state.phase !== 'playing' || !ctx.player.alive) return;
     if (buffer > 0 || auto || holding) swing();
@@ -299,6 +312,7 @@ export function createSword(ctx: GameContext): { api: WeaponsApi; aimAssist: Sys
     queued = auto = holding = false;
     dwell = -1;
     calm = 0;
+    next.view = null;
     setPeaceful(false);
   }
 
@@ -376,6 +390,16 @@ export function createSword(ctx: GameContext): { api: WeaponsApi; aimAssist: Sys
         ctx.camera.rotation.x += Math.sin(t * 1.7) * 0.006 * k;
         shake -= dt;
       }
+      if ((lookAgain -= dt) <= 0 || !next.view?.alive) {
+        lookAgain = 0.08;
+        if (mode === Mode.Charge && live()) next.view = mark.view;
+        else {
+          body();
+          look(forward);
+          pickTarget(eye, forward, ctx.targets, sees, next);
+        }
+      }
+      view?.rest(peaceful);
       view?.place(dt);
       fade(dt);
       hud?.update(dt);
