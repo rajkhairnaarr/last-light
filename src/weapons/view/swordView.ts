@@ -43,7 +43,7 @@ export function createSwordView(ctx: GameContext) {
   ctx.scene.add(root, light, ...cuts.map((c) => c.mesh));
 
   type Stage = 'rest' | 'raise' | 'spear' | 'cut' | 'back';
-  let stage: Stage = 'rest', t = 0, combo = 0, nextCut = 0, flash = 0, calm = 0, peaceful = false, bob = 0, bobPhase = 0, lastYaw = 0, lastPitch = 0, air = 0;
+  let stage: Stage = 'rest', t = 0, combo = 0, nextCut = 0, flash = 0, bob = 0, bobPhase = 0, lastYaw = 0, lastPitch = 0, air = 0;
   const now: Pose = { at: REST.at.clone(), turn: REST.turn.clone() }, start: Pose = { at: REST.at.clone(), turn: REST.turn.clone() };
   const idle: Pose = { at: new THREE.Vector3(), turn: new THREE.Quaternion() };
   const sway = new THREE.Vector2(), drag = new THREE.Vector3(), was = new THREE.Vector3(), tip = new THREE.Vector3(), v = new THREE.Vector3(), q = new THREE.Quaternion();
@@ -56,13 +56,6 @@ export function createSwordView(ctx: GameContext) {
     root.visible = player.alive;
     t += dt;
     fire.uTime.value += dt;
-    // In flight without a fight the HUD fades, for the view. The sword stays.
-    calm = stage !== 'rest' || !player.flying ? 0 : calm + dt;
-    if (calm > 1.2 !== peaceful && typeof document !== 'undefined') {
-      peaceful = !peaceful;
-      document.documentElement?.classList?.toggle('peaceful', peaceful);
-    }
-
     air += ((player.flying ? 1 : 0) - air) * Math.min(1, 5 * dt);
     idle.at.lerpVectors(REST.at, FLY.at, air);
     idle.turn.slerpQuaternions(REST.turn, FLY.turn, air);
@@ -131,7 +124,7 @@ export function createSwordView(ctx: GameContext) {
     sweep.value = 1;
     arc.visible = streaks.visible = false;
     rush.value = 0;
-    flash = bob = calm = 0;
+    flash = bob = 0;
     sway.set(0, 0);
     lastYaw = ctx.player?.yaw ?? 0;
     lastPitch = ctx.player?.pitch ?? 0;

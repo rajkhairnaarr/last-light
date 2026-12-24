@@ -130,6 +130,8 @@ export function createSword(ctx: GameContext): { api: WeaponsApi; aimAssist: Sys
     addAmmo() {},
     reset,
   };
+  // For the picture tool, to stop a swing half way.
+  Object.assign(api, { view });
   // Shots stay clean, and unit tests have no page to put it on.
   const hud = ctx.params.shot || !ctx.ui ? null : createHud(ctx, api);
 
