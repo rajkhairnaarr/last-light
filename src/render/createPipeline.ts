@@ -112,9 +112,9 @@ void main() {
   c = pow(film(c), vec3(1.0 / 2.2));
   c = clamp((c - 0.36) * uContrast + 0.36, 0.0, 1.0);
   float l = dot(c, vec3(0.299, 0.587, 0.114));
-  // A worn, cold world: blues and greens are drained to steel. Only fire and the last sun keep their colour.
+  // Cold world, gold god: the storm stays blue steel, and only fire and the last sun burn warm.
   float warmth = smoothstep(0.13, 0.42, c.r - c.b);
-  c = max(mix(vec3(l) * mix(vec3(0.98, 1.0, 1.02), vec3(1.07, 0.985, 0.88), smoothstep(0.12, 0.5, l)), c, uSaturation * mix(0.42, 1.08, warmth)), 0.0);
+  c = max(mix(vec3(l) * vec3(0.95, 1.0, 1.06), c, uSaturation * mix(0.9, 1.12, warmth)), 0.0);
   // Split tone: shadows lean to the shadow tint and never fall below it, highlights roll to the pale warm tint.
   float sh = 1.0 - smoothstep(0.0, 0.42, l);
   vec3 hueS = uShadow / max(dot(uShadow, vec3(0.299, 0.587, 0.114)), 0.001);

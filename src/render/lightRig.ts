@@ -30,7 +30,7 @@ export function createLightRig(ctx: GameContext, box: ShadowBox): THREE.Group {
   sun.target.position.copy(box.center);
 
   // Fill leans toward the open mouth, so faces in shade still turn.
-  const fill = new THREE.HemisphereLight(new THREE.Color(0.92, 0.88, 0.86), new THREE.Color(0.34, 0.33, 0.31), 1.35);
+  const fill = new THREE.HemisphereLight(new THREE.Color(0.66, 0.86, 1.12), new THREE.Color(0.22, 0.31, 0.38), 1.35);
   fill.position.set(-0.25, 1, -0.75);
   rig.add(sun, sun.target, fill);
   active = { sun, center: box.center };

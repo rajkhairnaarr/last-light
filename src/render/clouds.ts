@@ -131,8 +131,8 @@ export function createClouds(): { mesh: THREE.Mesh; update(camera: THREE.Camera,
         vBack = pow(max(dot(-to, uSunDir), 0.0), 3.0);
         vFar = smoothstep(70.0, 420.0, d) * 0.72;
         vAir = atmoHazeG(-to, 0.85);
-        vLit = mix(vec3(0.58, 0.42, 0.31), vec3(1.5, 0.82, 0.42), vBack);
-        vShade = mix(vec3(0.30, 0.25, 0.225), vec3(0.36, 0.25, 0.20), sqrt(vBack));
+        vLit = mix(vec3(0.46, 0.44, 0.44), vec3(1.5, 0.82, 0.42), vBack);
+        vShade = mix(vec3(0.15, 0.215, 0.30), vec3(0.27, 0.23, 0.26), sqrt(vBack));
         vA = smoothstep(0.12, 1.0, d / (a.w * 1.25));
         gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
       }`,
