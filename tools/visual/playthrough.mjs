@@ -1,8 +1,8 @@
 /**
  * Plays the whole game with a bot: menu, five waves, a death, the boat, the results, play again.
  * The simulation runs as fast as it can with drawing switched off; pictures are drawn on the way.
- * The bot plays with the controls a person has (stick, jump, flight, fire, reload). It knows where the
- * robots are and uses that to fly to a place they can be seen from.
+ * The bot plays with the controls a person has (stick, jump, flight, attack): it turns to a robot it can
+ * see and taps, and flies to where there is a clear line when there is none. It knows where the robots are.
  *   node tools/visual/playthrough.mjs [--port 4190] [--dir dist-link] [--shots shots/play] [--die] [--skill low] [--seconds 900]
  */
 import { mkdirSync } from 'node:fs';
@@ -25,9 +25,9 @@ try {
   await page.evaluate((skill) => {
     const { ctx, engine } = window.__game;
     const real = ctx.pipeline.render.bind(ctx.pipeline);
-    const bot = (window.__bot = { fire: false, aim: false, jump: false, crouch: false, reload: false, on: false, events: [], damage: 0, shots: 0, waves: [] });
-    // How well it plays: wobble in radians, seconds to react, share of the time the trigger is down.
-    const SKILL = skill === 'low' ? { wobble: (3 * Math.PI) / 180, react: 0.5, duty: 0.5 } : { wobble: 0.012, react: 0.2, duty: 0.8 };
+    const bot = (window.__bot = { fire: false, tap: false, jump: false, crouch: false, on: false, events: [], damage: 0, swings: 0, charges: 0, cuts: 0, low: 100, waves: [] });
+    // How well it plays: wobble in radians, seconds to react, seconds between taps.
+    const SKILL = skill === 'low' ? { wobble: (6 * Math.PI) / 180, react: 0.6, every: 0.9 } : { wobble: 0.02, react: 0.25, every: 0.35 };
     window.__stop = () => { cancelAnimationFrame(engine.raf); ctx.pipeline.render = () => {}; };
     window.__draw = () => { ctx.pipeline.render = real; engine.step(1 / 60); ctx.pipeline.render = () => {}; };
     const held = ctx.input.held.bind(ctx.input);
@@ -36,26 +36,25 @@ try {
     let jumpWas = false;
     ctx.input.consume = (a) => {
       if (!bot.on) return consume(a);
-      // The pistol wants a press for every shot.
-      if (a === 'fire') return bot.fire && Math.random() < 0.3;
+      if (a === 'fire') { const t = bot.tap; bot.tap = false; return t; }
       if (a === 'jump') { const press = bot.jump && !jumpWas; jumpWas = bot.jump; return press; }
-      if (a === 'reload') { const r = bot.reload; bot.reload = false; return r; }
       return consume(a);
     };
     for (const e of ['wave', 'player:death', 'player:respawn', 'pickup', 'state']) ctx.events.on(e, (d) => bot.events.push([Math.round(ctx.run.time), e, JSON.stringify(d)]));
     let from = null;
     ctx.events.on('wave', (d) => {
-      if (d.status === 'start') from = { wave: d.index + 1, time: ctx.run.time, damage: bot.damage, deaths: ctx.run.deaths };
-      else if (from) bot.waves.push({ wave: d.index + 1, seconds: Math.round(ctx.run.time - from.time), damage: Math.round(bot.damage - from.damage), deaths: ctx.run.deaths - from.deaths, hp: Math.round(ctx.player.health) });
+      if (d.status === 'start') { from = { wave: d.index + 1, time: ctx.run.time, damage: bot.damage, deaths: ctx.run.deaths }; bot.low = ctx.player.health; }
+      else if (from) bot.waves.push({ wave: d.index + 1, seconds: Math.round(ctx.run.time - from.time), damage: Math.round(bot.damage - from.damage), deaths: ctx.run.deaths - from.deaths, low: Math.round(bot.low), hp: Math.round(ctx.player.health) });
     });
-    ctx.events.on('player:damage', (d) => { bot.damage += d.amount; });
-    ctx.events.on('weapon:fire', (d) => { if (d.byPlayer) bot.shots++; });
+    ctx.events.on('player:damage', (d) => { bot.damage += d.amount; bot.low = Math.min(bot.low, ctx.player.health); });
+    ctx.events.on('sword:swing', (d) => { bot.swings++; if (d.charge) bot.charges++; });
+    ctx.events.on('sword:hit', (d) => { if (d.killed) bot.cuts++; });
 
     const V = ctx.player.position.constructor, d = new V(), q = new V(), up = new V(0, 1, 0);
     const ray = { hit: false, distance: 0, point: new V(), normal: new V(), surface: 'concrete' };
     const sees = (a, b) => ctx.collision.lineOfSight(a, b);
     const openSky = (p, to) => to <= p.y || !ctx.collision.raycast(p, up, to - p.y, ray);
-    let t = 0, seenFor = 0, seenId = -1, spot = null, spotFor = -1, spotAt = -9, checked = -9, shake = -9;
+    let t = 0, tapAt = 0, seenFor = 0, seenId = -1, spot = null, spotFor = -1, spotAt = -9, checked = -9, shake = -9;
     const last = new V();
 
     /** A place to see `goal` from: open sky above it if there is one, near the player. `skip` of the best are passed over. */
@@ -147,9 +146,12 @@ try {
     window.__think = (dt) => {
       const p = ctx.player, run = ctx.run;
       t += dt;
+      bot.tap = false;
+      // Carried by the sword: nothing to steer until it lands.
+      if (p.charging) { bot.jump = bot.crouch = false; ctx.input.move.set(0, 0); return; }
       let best = null, near = 1e9;
       for (const e of ctx.enemies.targets) if (e.alive) {
-        const far = e.chest.distanceTo(p.eye), open = far < 45 && sees(p.eye, e.chest);
+        const far = e.chest.distanceTo(p.eye), open = far < 44 && sees(p.eye, e.chest);
         const score = far + (open ? 0 : 1000);
         if (score < near) { near = score; best = { e, far, sees: open }; }
       }
@@ -159,29 +161,23 @@ try {
       const escape = run.stage === 'escape';
       const engage = best?.sees && !escape;
 
-      const rifle = ctx.weapons.list[0], weapon = ctx.weapons.list[ctx.weapons.current];
-      bot.reload = !engage && !ctx.weapons.reloading && weapon.reserve > 0 && weapon.magazine < weapon.magazineSize * 0.4;
-
       if (engage) {
         const wob = SKILL.wobble;
         face(best.e.chest);
         p.yaw += Math.sin(t * 2.1) * wob * Math.sin(t * 0.7 + 1);
-        p.pitch += -0.01 + Math.sin(t * 2.9) * wob * Math.cos(t * 0.9);
-        bot.fire = seenFor >= SKILL.react && (t % 1) < SKILL.duty;
-        bot.aim = best.far > 14;
+        p.pitch += Math.sin(t * 2.9) * wob * Math.cos(t * 0.9);
+        if (seenFor >= SKILL.react && t >= tapAt) { bot.tap = true; tapAt = t + SKILL.every; }
+        // Keep moving while the arm comes back.
         const side = Math.floor(t / 1.6) % 2 ? 1 : -1;
-        // Down from the sky once they are in sight, and keep moving.
-        bot.crouch = !p.grounded && p.position.y > best.e.chest.y + 4;
-        bot.jump = false;
-        ctx.input.move.set(side * 0.9, best.far < 9 ? -0.5 : best.far > 30 ? 0.6 : 0);
+        bot.jump = bot.crouch = false;
+        ctx.input.move.set(side * 0.9, best.far < 4 ? -0.5 : 0.3);
         spot = null;
         return;
       }
-      bot.fire = bot.aim = false;
 
-      // Short of health or ammunition: fetch some, as a player would.
+      // Short of health: fetch some, as a player would.
       const boxes = ctx.scene.getObjectByName('pickups').children;
-      const want = p.health < 45 ? boxes.slice(0, 4) : rifle.magazine + rifle.reserve < 60 ? boxes.slice(4) : [];
+      const want = p.health < 45 ? boxes.slice(0, 4) : [];
       let box = null;
       for (const b of want) if (b.visible && (!box || b.position.distanceTo(p.eye) < box.position.distanceTo(p.eye))) box = b;
 
@@ -229,7 +225,7 @@ try {
         n += dt;
       }
       const e = bot.events.splice(0), r = ctx.run;
-      return { ran: n, phase: ctx.state.phase, stage: r.stage, wave: r.wave + 1, left: r.left, kills: r.kills, deaths: r.deaths, time: Math.round(r.time), hp: Math.round(ctx.player.health), dmg: Math.round(bot.damage), shots: bot.shots, ammo: ctx.weapons.list.map((w) => w.magazine + w.reserve), at: ctx.player.position.toArray().map((v) => Math.round(v)), live: ctx.enemies.debug().filter((a) => a.alive).map((a) => `${a.state}@${a.x | 0},${a.y | 0},${a.z | 0}`), events: e };
+      return { ran: n, phase: ctx.state.phase, stage: r.stage, wave: r.wave + 1, left: r.left, kills: r.kills, deaths: r.deaths, time: Math.round(r.time), hp: Math.round(ctx.player.health), dmg: Math.round(bot.damage), swings: bot.swings, charges: bot.charges, cuts: bot.cuts, at: ctx.player.position.toArray().map((v) => Math.round(v)), live: ctx.enemies.debug().filter((a) => a.alive).map((a) => `${a.state}@${a.x | 0},${a.y | 0},${a.z | 0}`), events: e };
     };
   }, args.skill);
   let shot = 0;
@@ -245,7 +241,7 @@ try {
     const s = await page.evaluate((n) => window.__run(n), 10);
     played += s.ran;
     for (const e of s.events) log('  ', ...e);
-    const now = `${s.phase} ${s.stage} w${s.wave} left ${s.left} kills ${s.kills} t${s.time} hp ${s.hp} dmg ${s.dmg} shots ${s.shots} ammo ${s.ammo} at ${s.at}`;
+    const now = `${s.phase} ${s.stage} w${s.wave} left ${s.left} kills ${s.kills} t${s.time} hp ${s.hp} dmg ${s.dmg} swings ${s.swings} charges ${s.charges} cuts ${s.cuts} at ${s.at}`;
     if (now !== last) log(now, s.live.join(' '));
     last = now;
     if (watch.errors.length) throw new Error(watch.errors.join('\n'));
@@ -264,7 +260,8 @@ try {
     if (played > args.seconds) throw new Error('ran out of time');
   }
   await picture('won');
-  for (const w of await page.evaluate(() => window.__bot.waves)) log(`wave ${w.wave}: ${w.seconds} s, damage ${w.damage}, deaths ${w.deaths}, health at end ${w.hp}`);
+  for (const w of await page.evaluate(() => window.__bot.waves)) log(`wave ${w.wave}: ${w.seconds} s, damage ${w.damage}, deaths ${w.deaths}, lowest health ${w.low}, health at end ${w.hp}`);
+  log('totals:', JSON.stringify(await page.evaluate(() => { const b = window.__bot; return { swings: b.swings, charges: b.charges, cuts: b.cuts, damage: Math.round(b.damage) }; })));
   log('results:', await page.locator('.menu-results').innerText());
   log('save:', await page.evaluate(() => JSON.stringify(window.__game.ctx.save.data)));
   await page.getByText('Play again').tap();

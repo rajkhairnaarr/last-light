@@ -1,6 +1,6 @@
 /**
  * Free roam in the built game on a phone-sized touch page: title, a minute of flying, walking and
- * shooting, pause, quit, Continue. A bot uses the controls a person has (stick, jump, crouch, fire);
+ * cutting down robots, pause, quit, Continue. A bot uses the controls a person has (stick, jump, crouch, attack);
  * it knows where the robots are. Drawing is off except for pictures, and time is stepped by hand.
  *   node tools/visual/roam-e2e.mjs [--port 4196] [--dir dist-link] [--shots shots/roam]
  */
@@ -35,18 +35,17 @@ try {
     const real = ctx.pipeline.render.bind(ctx.pipeline);
     window.__stop = () => { cancelAnimationFrame(engine.raf); ctx.pipeline.render = () => {}; };
     window.__draw = () => { ctx.pipeline.render = real; engine.step(1 / 60); engine.step(1 / 60); ctx.pipeline.render = () => {}; };
-    const bot = (window.__bot = { on: false, fire: false, jump: false, crouch: false, shots: 0, downed: 0, arrived: 0, ids: new Set(), mostAlive: 0, flown: 0, walked: 0, hurt: 0, text: new Set(), minNew: 1e9, fewestReserve: 1e9, reloads: 0 });
+    const bot = (window.__bot = { on: false, fire: false, tap: false, jump: false, crouch: false, swings: 0, charges: 0, airSwung: false, calmAfterSwing: null, downed: 0, arrived: 0, ids: new Set(), mostAlive: 0, flown: 0, walked: 0, hurt: 0, text: new Set(), minNew: 1e9 });
     const held = ctx.input.held.bind(ctx.input), consume = ctx.input.consume.bind(ctx.input);
     ctx.input.held = (a) => (bot.on && a in bot ? bot[a] : held(a));
     let jumpWas = false;
     ctx.input.consume = (a) => {
       if (!bot.on) return consume(a);
-      if (a === 'fire') return bot.fire && Math.random() < 0.3;
+      if (a === 'fire') { const t = bot.tap; bot.tap = false; return t; }
       if (a === 'jump') { const press = bot.jump && !jumpWas; jumpWas = bot.jump; return press; }
       return consume(a);
     };
-    ctx.events.on('weapon:fire', (e) => { if (e.byPlayer) bot.shots++; });
-    ctx.events.on('weapon:reload', () => bot.reloads++);
+    ctx.events.on('sword:swing', (e) => { bot.swings++; if (e.charge) bot.charges++; });
     ctx.events.on('enemy:hit', (e) => { if (e.killed) bot.downed++; });
     ctx.events.on('player:damage', () => bot.hurt++);
     const V = ctx.player.position.constructor, d = new V();
@@ -57,12 +56,19 @@ try {
       ctx.player.pitch = Math.atan2(d.y, Math.hypot(d.x, d.z));
     };
     const last = new V();
-    let t = 0, stuckAt = 0, shake = -9;
+    let t = 0, tapAt = 0, stuckAt = 0, shake = -9;
     function think() {
       const p = ctx.player;
-      bot.fire = bot.jump = bot.crouch = false;
+      bot.tap = bot.jump = bot.crouch = false;
+      if (p.charging) { ctx.input.move.set(0, 0); return; }
       // First a look round from the air, then down to the deck for a stroll.
-      if (t < 8) { p.yaw = 0.2 + Math.sin(t * 0.5) * 0.5; p.pitch = -0.2; ctx.input.move.set(0, t > 3 ? 0.5 : 0); return; }
+      if (t < 8) {
+        p.yaw = 0.2 + Math.sin(t * 0.5) * 0.5; p.pitch = -0.2; ctx.input.move.set(0, t > 3 ? 0.5 : 0);
+        // One swing at the empty sky, which must not provoke anybody.
+        if (t > 2 && !bot.airSwung) { p.pitch = 0.9; bot.tap = bot.airSwung = true; }
+        else if (bot.airSwung && bot.calmAfterSwing === null && t > 3) bot.calmAfterSwing = ctx.enemies.world.provokedAt < 0;
+        return;
+      }
       if (t < 16) {
         p.pitch = -0.15;
         p.yaw = t < 12 ? 0 : (t - 12) * 1.5;
@@ -72,13 +78,14 @@ try {
       }
       let best = null, rank = 1e9;
       for (const e of ctx.enemies.targets) if (e.alive) {
-        const far = e.chest.distanceTo(p.eye), open = far < 45 && sees(p.eye, e.chest);
+        const far = e.chest.distanceTo(p.eye), open = far < 44 && sees(p.eye, e.chest);
         if (far + (open ? 0 : 1000) < rank) { rank = far + (open ? 0 : 1000); best = { e, far, open }; }
       }
       if (!best) { ctx.input.move.set(0, 0); return; }
       if (best.open) {
         face(best.e.chest);
-        bot.fire = t % 1 < 0.8;
+        // A stroll between cuts: a few seconds to look around after each.
+        if (t >= tapAt) { bot.tap = true; tapAt = t + 2.5; }
         ctx.input.move.set(Math.floor(t / 1.6) % 2 ? 0.8 : -0.8, best.far > 25 ? 0.6 : 0);
         return;
       }
@@ -107,7 +114,6 @@ try {
           if (bot.ids.size >= 4) { bot.arrived++; bot.minNew = Math.min(bot.minNew, Math.hypot(a.x - p.position.x, a.y - p.position.y, a.z - p.position.z)); }
           bot.ids.add(a.id);
         }
-        for (const w of ctx.weapons.list) bot.fewestReserve = Math.min(bot.fewestReserve, w.reserve / (w.id === 'rifle' ? 120 : 48));
         for (const s of ['.hud-wave', '.hud-marker', '.hud-note.on', '.hud-got.on']) {
           const el = document.querySelector(s);
           if (el?.checkVisibility({ visibilityProperty: true }) && (s === '.hud-marker' || el.textContent.trim())) bot.text.add(`${s}: ${el.textContent.trim()}`);
@@ -148,12 +154,14 @@ try {
     if (i === 1 || i === 4 || i === 8) await picture(`${i === 1 ? 3 : i === 4 ? 4 : 5}-shooting`);
   }
   const b = await page.evaluate(() => { const { ids, text, ...rest } = window.__bot; return { ...rest, text: [...text], alive: window.__game.ctx.enemies.aliveCount }; });
-  console.log(`     60 s: flew ${b.flown.toFixed(0)} s, walked ${b.walked.toFixed(0)} s, ${b.shots} shots, ${b.reloads} reloads, ${b.downed} destroyed, ${b.arrived} replacements, ${b.alive} standing`);
+  console.log(`     60 s: flew ${b.flown.toFixed(0)} s, walked ${b.walked.toFixed(0)} s, ${b.swings} swings, ${b.charges} charges, ${b.downed} destroyed, ${b.arrived} replacements, ${b.alive} standing`);
   check(b.flown > 5 && b.walked > 2, 'flew and walked');
   check(b.downed > 0 && b.arrived > 0, 'robots fall and are replaced');
   check(b.mostAlive === 4, 'never more than four', String(b.mostAlive));
   check(b.arrived === 0 || b.minNew >= 14, 'replacements arrive far off', `nearest ${b.minNew.toFixed(1)} m`);
-  check(b.fewestReserve > 0.7, 'reserve stays full', `lowest share ${b.fewestReserve.toFixed(2)}`);
+  check(b.calmAfterSwing === true, 'a swing at nothing provokes nobody');
+  check(b.charges > 0, 'charged at robots', String(b.charges));
+  check(await page.evaluate(() => window.__game.ctx.weapons.blade && !document.querySelector('.hud-ammo, .ctl-aim, .ctl-reload, .ctl-swap')), 'no ammunition, aim, reload or swap on screen');
   check(b.text.length === 0, 'no wave line, message or marker', b.text.join('; '));
   s = await state();
   check(s.health === 100 && b.hurt === 0, 'no damage');

@@ -1,5 +1,5 @@
 // Title, pause, settings, editor and saves in the built game, with real touches. Run `npm run build` first.
-//   node tools/visual/menus-e2e.mjs [screenshot-dir] [part...]     parts: settings editor flow desktop screens
+//   node tools/visual/menus-e2e.mjs [screenshot-dir] [part...]     parts: settings editor flow guns desktop screens
 // Rendering is switched off between screenshots: these are logic checks on a machine with no GPU.
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
@@ -20,7 +20,7 @@ const check = (ok, label, detail = '') => {
 };
 
 /** One context, one game. `page.reload()` keeps its storage. */
-async function open([width, height], options = {}, init) {
+async function open([width, height], options = {}, init, query = '') {
   const context = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true, deviceScaleFactor: 1, ...options });
   if (init) await context.addInitScript(init);
   const page = await context.newPage();
@@ -28,7 +28,7 @@ async function open([width, height], options = {}, init) {
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => m.type() === 'error' && errors.push(`${m.text()} ${m.location().url}`));
-  await page.goto(`http://127.0.0.1:${PORT}/`);
+  await page.goto(`http://127.0.0.1:${PORT}/${query}`);
   await ready(page);
   return { context, page, errors };
 }
@@ -161,7 +161,7 @@ async function settingsPart() {
   await slide(page, touch, 'fov', 0.4);
   await layoutOk(page, 'settings');
   const before = (await read(page)).settings;
-  const sliders = [['sensitivity', 0.8, 'sensitivity'], ['aimSensitivity', 0.8, 'aimSensitivity'], ['fov', 1, 'fov'],
+  const sliders = [['sensitivity', 0.8, 'sensitivity'], ['fov', 1, 'fov'],
     ['volume', 0.2, 'volume'], ['brightness', 1, 'brightness'], ['buttonScale', 1, 'buttonScale'], ['buttonOpacity', 1, 'buttonOpacity']];
   for (const [key, fraction] of sliders) {
     await slide(page, touch, key, fraction);
@@ -180,8 +180,8 @@ async function settingsPart() {
     check((await read(page)).settings[key] === !was, `${key} switch`);
   }
   check(await page.$eval('.ll-perf', (e) => !e.hidden), 'frame rate is off until switched on here');
-  await tap(page, touch, '[data-setting="gyro"]');
-  check((await read(page)).settings.gyro, 'gyro switches on (no permission prompt outside iOS)');
+  check(!(await page.$('[data-setting="gyro"], [data-setting="aimSensitivity"]')), 'no gun settings with the sword');
+  check(await page.isVisible('text=Auto-attack') && !(await page.isVisible('text=Auto-fire')), 'auto-fire is Auto-attack');
   await tap(page, touch, '[data-setting="quality"] [data-value="high"]');
   s = await read(page);
   check(s.settings.quality === 'high' && s.tier === 'high', 'quality applies live', s.tier);
@@ -245,6 +245,36 @@ async function settingsPart() {
   check((await read(page)).screen === 'pause', 'Back returns to the pause menu');
   await tap(page, touch, '.menu-pause button:has-text("Resume")');
 
+  await tap(page, touch, '.ctl-pause');
+  await tap(page, touch, '.menu-pause button:has-text("Settings")');
+  // Reset, with its confirm.
+  await tap(page, touch, 'button:has-text("Reset all settings")');
+  await layoutOk(page, 'confirm');
+  await tap(page, touch, '.menu-confirm button:has-text("Cancel")');
+  check((await read(page)).settings.quality === 'medium', 'Cancel keeps the settings');
+  await tap(page, touch, 'button:has-text("Reset all settings")');
+  await tap(page, touch, '.menu-confirm button.primary');
+  s = await read(page);
+  check(s.settings.quality === 'auto' && s.settings.fov === 62 && !s.settings.gyro && !s.settings.showFps, 'Reset restores the defaults');
+  check(errors.length === 0, 'no errors (settings)', errors.join(' | '));
+  await context.close();
+}
+
+/** ?guns: the settings and the gyro that only a gun has. */
+async function gunsPart() {
+  const { context, page, errors } = await open(PHONE, {}, undefined, '?guns');
+  const touch = await hand(page);
+  await tap(page, touch, '.menu-title button:has-text("Settings")');
+  const before = (await read(page)).settings.aimSensitivity;
+  await slide(page, touch, 'aimSensitivity', 0.8);
+  check((await read(page)).settings.aimSensitivity !== before, 'aimSensitivity slider changes the value by touch');
+  check(await page.isVisible('text=Auto-fire'), 'auto-fire keeps its name with guns');
+  await tap(page, touch, '[data-setting="gyro"]');
+  check((await read(page)).settings.gyro, 'gyro switches on (no permission prompt outside iOS)');
+  await tap(page, touch, '.menu-settings button:has-text("Back")');
+  await tap(page, touch, '.menu-title button:has-text("Play")');
+  await step(page, 0.5);
+
   // Gyro: only while aiming.
   const tilt = (alpha) => page.evaluate(async (alpha) => {
     window.dispatchEvent(new DeviceOrientationEvent('deviceorientation', { alpha: 0, beta: 90, gamma: 0 }));
@@ -260,20 +290,7 @@ async function settingsPart() {
   await tilt(-5);
   const turned = (await read(page)).yaw - yaw;
   check(turned < -0.04, 'gyro turns the view while aiming, turning right with the phone', turned.toFixed(3));
-  await tap(page, touch, '.ctl-aim');
-
-  // Reset, with its confirm.
-  await tap(page, touch, '.ctl-pause');
-  await tap(page, touch, '.menu-pause button:has-text("Settings")');
-  await tap(page, touch, 'button:has-text("Reset all settings")');
-  await layoutOk(page, 'confirm');
-  await tap(page, touch, '.menu-confirm button:has-text("Cancel")');
-  check((await read(page)).settings.quality === 'medium', 'Cancel keeps the settings');
-  await tap(page, touch, 'button:has-text("Reset all settings")');
-  await tap(page, touch, '.menu-confirm button.primary');
-  s = await read(page);
-  check(s.settings.quality === 'auto' && s.settings.fov === 62 && !s.settings.gyro && !s.settings.showFps, 'Reset restores the defaults');
-  check(errors.length === 0, 'no errors (settings)', errors.join(' | '));
+  check(errors.length === 0, 'no errors (guns)', errors.join(' | '));
   await context.close();
 }
 
@@ -305,16 +322,19 @@ async function editorPart() {
   const st = await h('stick');
   check(st.x <= PHONE[0] * 0.4 + 0.5 && (await read(page)).settings.buttonOffsets.stick, 'the stick moves but stays on its side', `x ${st.x.toFixed(0)}`);
   // Two thumbs at once.
-  const aim = await h('aim');
-  const reload = await h('reload');
-  await touch.down(1, aim.x, aim.y);
-  await touch.down(2, reload.x, reload.y);
-  await touch.move(1, aim.x - 40, aim.y);
-  await touch.move(2, reload.x - 60, reload.y - 20);
+  check(!(await page.$('[data-handle="aim"], [data-handle="reload"], [data-handle="swap"]')), 'no gun buttons to place');
+  const hop = await h('jump');
+  await touch.drag(1, hop, { x: 500, y: 100 });
+  const up2 = await h('jump');
+  const low = await h('crouch');
+  await touch.down(1, up2.x, up2.y);
+  await touch.down(2, low.x, low.y);
+  await touch.move(1, up2.x - 40, up2.y);
+  await touch.move(2, low.x - 160, low.y - 20);
   await touch.up(1);
   await touch.up(2);
   s = await read(page);
-  check(s.settings.buttonOffsets.aim && s.settings.buttonOffsets.reload, 'two fingers drag two buttons');
+  check(s.settings.buttonOffsets.jump && s.settings.buttonOffsets.crouch, 'two fingers drag two buttons');
   await tap(page, touch, '.menu-editor button:has-text("Done")');
   const live = await box(page, '.ctl-fire');
   check((await read(page)).screen === 'settings' && Math.abs(live.x - moved.x) < 2 && Math.abs(live.y - moved.y) < 2, 'Done returns, the real control is where it was put');
@@ -329,8 +349,9 @@ async function editorPart() {
   check((await box(page, '.ctl-fire')).x < PHONE[0] / 2, 'custom positions mirror with the hand');
   await tap(page, touch, 'button:has-text("Edit button positions")');
   const lf = await h('fire');
-  await touch.drag(1, lf, { x: lf.x, y: lf.y + 30 });
-  check(Math.abs((await h('fire')).y - (lf.y + 30)) < 2, 'editor works left-handed');
+  // Sideways: straight down, the larger attack button would meet the stick and rightly snap back.
+  await touch.drag(1, lf, { x: lf.x - 30, y: lf.y });
+  check(Math.abs((await h('fire')).x - (lf.x - 30)) < 2, 'editor works left-handed');
   await touch.drag(1, await h('stick'), { x: 100, y: 100 });
   check((await h('stick')).x >= PHONE[0] * 0.6 - 0.5, 'left-handed stick stays on the right');
   await shot(page, 'editor-lefthanded');
@@ -456,13 +477,15 @@ async function desktopPart() {
   const focused = () => page.evaluate(() => document.activeElement?.textContent ?? '');
   check((await focused()) === 'Play', 'desktop: Play has focus');
   await page.keyboard.press('ArrowDown');
-  check((await focused()) === 'Settings', 'arrows move focus');
+  check((await focused()) === 'Free roam', 'arrows move focus');
+  await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
   check((await read(page)).screen === 'settings', 'Enter opens Settings');
-  for (const key of ['gyro', 'buttonScale', 'leftHanded']) {
+  check(!(await page.$('[data-setting="gyro"]')), 'desktop: no gyro with the sword');
+  for (const key of ['buttonScale', 'leftHanded']) {
     check(await page.$eval(`[data-setting="${key}"]`, (e) => e.disabled), `desktop: ${key} is disabled`);
   }
-  check(await page.isVisible('text=Needs a phone with a motion sensor'), 'with the reason');
+  check(await page.isVisible('text=For touch screens'), 'with the reason');
   await page.focus('input[data-setting="fov"]');
   await page.keyboard.press('ArrowRight');
   check((await read(page)).settings.fov === 63, 'arrow keys drive a slider');
@@ -530,7 +553,7 @@ async function screensPart() {
 }
 
 try {
-  for (const [name, part] of [['settings', settingsPart], ['editor', editorPart], ['flow', flowPart], ['desktop', desktopPart], ['screens', screensPart]]) {
+  for (const [name, part] of [['settings', settingsPart], ['editor', editorPart], ['flow', flowPart], ['guns', gunsPart], ['desktop', desktopPart], ['screens', screensPart]]) {
     if (run(name)) await part();
   }
 } catch (e) {
