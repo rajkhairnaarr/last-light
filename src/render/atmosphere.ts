@@ -279,6 +279,8 @@ export function setSky(t: THREE.Texture | null): void {
   atmoUniforms.uSky.value = t ?? flatTexture(176, 196, 210, 255, true);
 }
 
+/** Lightning, 0..1: for a moment the air itself is brighter. */
+export const atmoFlash = { value: 0 };
 const honey = new THREE.Color();
 /** Copies the live look into the shared uniforms. Called once per frame by the pipeline. */
 const TIERS = { low: 0, medium: 1, high: 2 };
@@ -286,7 +288,7 @@ export function updateAtmosphere(look: LookParams, tier: QualityTier, time: numb
   atmoUniforms.uTier.value = TIERS[tier];
   atmoUniforms.uTime.value = time;
   sunDirection(look, atmoUniforms.uSunDir.value);
-  atmoUniforms.uHazeCol.value.set(look.hazeColor).multiplyScalar(1.3);
+  atmoUniforms.uHazeCol.value.set(look.hazeColor).multiplyScalar(1.3 * (1 + 0.55 * atmoFlash.value));
   // The glow is the pale highlight pushed toward honey.
   honey.set(0xffa050);
   atmoUniforms.uGlowCol.value.set(look.highlightTint).lerp(honey, 0.62).multiplyScalar(1.75);

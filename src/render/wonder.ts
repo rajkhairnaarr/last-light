@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { GameContext } from '../core/types';
 import { giantHides } from '../level/giant';
 import { atmoUniforms } from './atmosphere';
+import { createApocalypse } from './apocalypse';
 import { createClouds } from './clouds';
 
 /** The beauty of flying: clouds to fly through, wind trails, sea spray and sun glow. */
@@ -38,7 +39,8 @@ export function createWonder(): { group: THREE.Group; update(ctx: GameContext, d
   group.name = 'wonder';
 
   const clouds = createClouds();
-  group.add(clouds.mesh);
+  const end = createApocalypse();
+  group.add(clouds.mesh, end.group);
 
   // Wind trails: a box of thin streaks that travels with the player and stretches with speed.
   const wind = { uVel: { value: new THREE.Vector3() }, uFast: { value: 0 } };
@@ -105,6 +107,7 @@ export function createWonder(): { group: THREE.Group; update(ctx: GameContext, d
       if (!player || dt <= 0) return;
       const playing = ctx.state.phase === 'playing', v = player.velocity, speed = playing && player.flying ? v.length() : 0;
       clouds.update(camera, dt);
+      end.update(dt);
       wind.uVel.value.copy(v);
       wind.uFast.value += (THREE.MathUtils.smoothstep(speed, 9, 26) - wind.uFast.value) * Math.min(1, 4 * dt);
 

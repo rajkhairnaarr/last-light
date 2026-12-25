@@ -1,11 +1,14 @@
 import * as THREE from 'three';
 import type { GameContext } from '../../core/types';
 import { inFront } from './parts';
-import { bladeMaterial, buildArc, buildBlade, buildCut, buildFlames, buildHilt, buildRush, fireUniforms } from './sword';
+import { WRIST, bladeMaterial, buildArc, buildArm, buildBlade, buildCut, buildFlames, buildHilt, buildRush, fireUniforms } from './sword';
 
 const VIEW_FOV = 58, SCALE = 0.54, CUTS = 4, CUT_TIME = 0.42;
 /** Seconds: raise, cut, stay, and come back to rest. */
 const T = { raise: 0.09, cut: 0.13, stay: 0.07, back: 0.30, arc: 0.36 };
+
+/** Just out of sight, low on the right: where the arm comes from. */
+const SHOULDER = new THREE.Vector3(0.36, -0.52, 0.02), UP = new THREE.Vector3(0, 1, 0);
 
 type V3 = [number, number, number];
 interface Pose { at: THREE.Vector3; turn: THREE.Quaternion }
@@ -35,10 +38,12 @@ export function createSwordView(ctx: GameContext) {
   const fire = fireUniforms(), sweep = { value: 1 }, rush = { value: 0 };
   const lit = inFront(new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 60, specular: 0x6a5a3c }), { aim: { value: 0 } });
   const hilt = new THREE.Mesh(buildHilt(), lit), blade = new THREE.Mesh(buildBlade(), bladeMaterial(fire)), flames = buildFlames(fire), arc = buildArc(fire, sweep), streaks = buildRush(fire, rush);
-  hilt.frustumCulled = blade.frustumCulled = false;
+  const arm = new THREE.Mesh(buildArm(), lit);
+  hilt.frustumCulled = blade.frustumCulled = arm.frustumCulled = false;
+  arm.scale.setScalar(SCALE);
   hand.add(hilt, blade, flames);
   hand.scale.setScalar(SCALE);
-  root.add(hand, arc, streaks);
+  root.add(hand, arm, arc, streaks);
   const cuts = Array.from({ length: CUTS }, () => buildCut(fire));
   // One light, always there: it lights the deck round whoever carries the sword.
   const light = new THREE.PointLight(0xff8a3a, 0, 12, 1.8);
@@ -92,6 +97,10 @@ export function createSwordView(ctx: GameContext) {
     hand.position.x += (sway.x * 0.6 + Math.sin(bobPhase) * 0.013 * bob) * loose;
     hand.position.y += (sway.y * 0.6 - Math.abs(Math.cos(bobPhase)) * 0.014 * bob + breath) * loose;
     hand.quaternion.copy(q.setFromEuler(new THREE.Euler(sway.y * loose, sway.x * loose, sway.x * 1.6 * loose))).multiply(now.turn);
+
+    // The arm follows the hand, out of the shoulder.
+    arm.position.copy(WRIST).multiplyScalar(SCALE).applyQuaternion(hand.quaternion).add(hand.position);
+    arm.quaternion.setFromUnitVectors(UP, v.subVectors(SHOULDER, arm.position).normalize());
 
     // The fire hangs back: from the sword's own movement in the hand, and from flying ahead.
     tip.set(0, 0.8, 0).applyQuaternion(hand.quaternion).multiplyScalar(SCALE).add(hand.position);

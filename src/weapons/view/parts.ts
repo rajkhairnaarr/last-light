@@ -88,6 +88,8 @@ export function assembly() {
       for (let i = 0; i < last; i++) limb(joints[i], joints[i + 1], radius * (1 - i * 0.05), radius * (0.95 - i * 0.05), i === last - 1 ? TONE.skin : TONE.glove);
     },
     limb,
+    /** Any other shape, already in place. */
+    shape: add,
     /** A sleeve from wrist to elbow with a strapped cuff. It drops out of the picture when aiming. */
     arm(wrist: P3, elbow: P3): void {
       const at = (k: number): P3 => [0, 1, 2].map((i) => wrist[i] + (elbow[i] - wrist[i]) * k) as P3;

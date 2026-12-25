@@ -1,9 +1,12 @@
-"""Sculpts the fallen god: python3 tools/assets/giant.py. Needs numpy, scikit-image, fast-simplification.
+"""Sculpts the fallen god: python3 tools/assets/giant.py. Needs numpy, scipy, trimesh, scikit-image, fast-simplification.
 One solid shape, blended from simple ones, cut into triangles here so the phone only loads the result: src/level/giantData.ts
 Metres. y = 0 is the sea. Looks along +z, its left is +x."""
 import base64, pathlib
 import numpy as np
-import fast_simplification
+import fast_simplification, trimesh
+from scipy.ndimage import map_coordinates
+from scipy.spatial import cKDTree
+import hands
 from skimage.measure import marching_cubes
 V = lambda *a: np.array(a, np.float32)
 ln = lambda v: np.sqrt((v * v).sum(-1))
@@ -68,8 +71,9 @@ def body(p):
     d = add(d, cone(p, (0, 138, -2), (2, 160, 10), 17, 14), 8)
     arm = cone(p, (52, 133, -4), (74, 72, 34), 20, 16.5); arm = add(arm, cone(p, (74, 72, 34), (98, -4, 82), 16.5, 13.5), 7); arm = add(arm, cone(p, (98, -4, 82), (108, -40, 100), 13.5, 11), 4)
     d = add(d, arm, 9)
-    # The sword arm is gone: torn off above the elbow.
-    stump = cone(p, (-52, 133, -4), (-70, 78, 2), 20, 17); stump = np.maximum(stump, -(p @ V(-.25, .93, -.25) - 107 + 9 * noise(p, 9, 3) + 5 * noise(p, 4, 4)))
+    # The sword arm is gone. It was raised when they tore it off: a short stump held out and up, ending in one clean jagged break.
+    out = V(-.90, .36, .22); along = (p - V(-52, 133, -4)) @ out
+    stump = cone(p, (-46, 131, -5), (-90, 148, 5), 19, 16.5); stump = np.maximum(stump, along - 25 + 6 * noise(p, 11, 3) + 5 * np.abs(noise(p, 6, 4)))
     d = add(d, stump, 9)
     # Cloth over the right shoulder, falling across the body: long folds, deep where they gather.
     across = p[..., 0] * .80 + p[..., 1] * .60 + 5 * np.sin(p[..., 1] * .03) + 8 * noise(p, 44, 7); fold = np.cos(across * .5) + .35 * np.cos(across * 1.0 + 1)
@@ -81,24 +85,37 @@ def body(p):
     d = add(d, face(p), 5)
     # Time: blocks gone from the flank, cracks, pits.
     d = cut(d, box(p, (50, 88, 12), (12, 13, 11), 1, rz=.4, ry=.7, rx=.3) + 7 * noise(p, 9, 11), 2)
-    crack = np.abs(noise(p, 34, 21) + .35 * noise(p, 9, 22)); d = np.maximum(d, -(crack * 60 - .9) - np.maximum(-d - 3.5, 0) * 3)
     return d + .8 * noise(p, 13, 31) + .4 * noise(p, 5, 32)
 def body_gold(p): return halo(p) + .5 * noise(p, 5, 41)
+SIZE = 262  # metres of stone to a metre of hand
+def real_hand():
+    """A real left hand, open and at ease, turned to face the light. Returned as points on its skin with outward directions."""
+    v, t = hands.pose('left', dict(index=(2, 10, 7), middle=(13, 17, 10), ring=(21, 23, 13), pinky=(13, 20, 12)), dict(index=-3, pinky=5), ((0, -6, 0), 4, 8))
+    v = np.stack([-v[:, 0], -v[:, 2], -v[:, 1]], -1) * SIZE                      # fingers up, palm toward +z, thumb toward -x
+    c, s_ = np.cos(-.30), np.sin(-.30); v = np.stack([v[:, 0], v[:, 1] * c - v[:, 2] * s_, v[:, 1] * s_ + v[:, 2] * c], -1)  # leaning back at the wrist
+    m = trimesh.Trimesh(v, t, process=False).subdivide_loop(2); trimesh.repair.fix_normals(m)
+    at, face = trimesh.sample.sample_surface(m, 400000, seed=4)
+    corner = trimesh.triangles.points_to_barycentric(m.triangles[face], at); out = (m.vertex_normals[m.faces[face]] * corner[..., None]).sum(1)
+    out /= np.linalg.norm(out, axis=1, keepdims=True); tree = cKDTree(at)
+    g = np.stack(np.meshgrid(*[np.arange(a, b, 2.) for a, b in ((-40, 38), (-56, 64), (-36, 38))], indexing='ij'), -1); far, i = tree.query(g, workers=-1)
+    return tree, at.astype(np.float32), out.astype(np.float32), (far * np.sign(((g - at[i]) * out[i]).sum(-1))).astype(np.float32)
+SKIN = None
 def hand(p):
     """Its left hand, open. Fingers up, palm toward +z, thumb toward -x. The wrist is at the origin."""
-    d = cone(p, (0, -46, -12), (0, -4, -1), 11, 7.0); d = add(d, egg(p, (.5, 9.5, 0), (11, 13, 4.6), rx=.05), 5)
-    d = add(d, egg(p, (7.4, 7, 2.4), (4, 8.5, 3.6)), 3); d = add(d, egg(p, (-7, 6, 2.6), (4.4, 7.5, 4), rz=.45), 3)
-    fingers = [((-8.6, 19.5, .4), (-13.5, 29.5, 2.4), (-16, 36, 6.2), (-17, 40.2, 10.4), 3.1), ((-2.9, 21.6, 0), (-4.4, 33.4, .8), (-5, 41.4, 3.6), (-5.2, 46.6, 7.8), 3.25),
-               ((3.4, 21, 0), (5.8, 31.8, 1.4), (7.2, 38.8, 5.2), (7.8, 42.8, 9.8), 3.1), ((9, 18, .6), (14.2, 26, 2.6), (17.2, 31, 6.2), (18.8, 33.8, 10), 2.7)]
-    all_ = None
-    for a, b, c, e, r in fingers:
-        f = add(cone(p, a, b, r * 1.08, r * .98), egg(p, b, (r * 1.12,) * 3), .8); f = add(f, cone(p, b, c, r * .98, r * .88), .8); f = add(f, egg(p, c, (r,) * 3), .8); f = add(f, cone(p, c, e, r * .88, r * .72), .8)
-        all_ = f if all_ is None else np.minimum(all_, f)
-    t = cone(p, (-8.5, 5, 2.4), (-16.6, 12.6, 6.4), 3.9, 3.2); t = add(t, cone(p, (-16.6, 12.6, 6.4), (-21.4, 19.4, 10.6), 3.1, 2.3), .9)
-    d = add(d, np.minimum(all_, t), 3.4)
-    for a, b in (((-8, 15.5, 5.6), (8.5, 14.6, 5.4)), ((-7.4, 12, 6), (6, 7, 6.4)), ((-3.6, 14, 6.6), (-3.2, 1.5, 5.8))): d = cut(d, cone(p, a, b, .55, .45), 1.4)  # the lines of the palm
-    crack = np.abs(noise(p, 13, 61) + .35 * noise(p, 4, 62)); d = np.maximum(d, -(crack * 24 - .2) - np.maximum(-d - .7, 0) * 3)
-    return d + .22 * noise(p, 5, 71) + .1 * noise(p, 2, 72)
+    global SKIN
+    if SKIN is None: SKIN = real_hand()
+    tree, at, out, rough = SKIN; q = p.reshape(-1, 3)
+    # Exact close to the skin, roughly right further off: that is all the sculpting needs, and it is quick.
+    d = map_coordinates(rough, ((q - V(-40, -56, -36)) / 2).T, order=1, mode='nearest'); near = np.abs(d) < 3.2
+    far, i = tree.query(q[near], workers=-1); side = ((q[near] - at[i]) * out[i]).sum(-1)
+    d[near] = np.where(far < .6, side, np.sign(side) * far); d = d.reshape(p.shape[:-1]).astype(np.float32)
+    # Forearm: flat at the wrist, two sinews, then the muscle.
+    q = p * V(1, 1, 1.28); arm = cone(q, (0, -52, -5), (0, -20, -4), 12.5, 9.6); arm = add(arm, cone(q, (0, -20, -4), (0, 3, -1), 9.6, 6.6), 5)
+    for x in (-1.9, 1.5): arm = add(arm, cone(q, (x, -20, 5), (x * .7, 1, 4.6), 1.3, 1.0), 1.6)
+    d = add(d, arm, 4.5)
+    # A piece of the edge of the palm is gone.
+    d = cut(d, egg(p, (13.5, 7, -1), (4, 5, 5), rz=.5) + 1.6 * noise(p, 2.4, 6), .5)
+    return d + .10 * noise(p, 6, 71)
 def hand_gold(p):
     """Bracelet: two cords and between them a row of rays, like the guard of the sword."""
     q = p - V(0, -8.6, -2.4); r, a, y = np.hypot(q[..., 0], q[..., 2] - q[..., 1] * .2), np.arctan2(q[..., 0], q[..., 2]), q[..., 1]
@@ -125,8 +142,8 @@ def pack(m, unit):
     enc = lambda a: base64.b64encode(a.tobytes()).decode()
     return f"{{ unit: {unit}, gold: {gold}, at: '{enc((v / unit).round().astype('<i2'))}', out: '{enc((n * 127).round().astype('i1'))}', shade: '{enc((s * 255).astype('u1'))}', tri: '{enc(t.astype('<u2'))}' }}"
 if __name__ == '__main__':
-    B = join(mesh(body, (-92, -12, -52), (122, 200, 112), 1.5, 11000, (3, 8, 18)), mesh(body_gold, (-64, 105, -24), (70, 238, 10), 1.0, 1700, (3,)))
-    H = join(mesh(hand, (-28, -48, -26), (26, 53, 18), .5, 8000, (1.2, 3, 7)), mesh(hand_gold, (-12, -17, -16), (12, -3, 11), .22, 3000, (1,)))
+    B = join(mesh(body, (-98, -12, -52), (122, 200, 112), 1.5, 11000, (3, 8, 18)), mesh(body_gold, (-64, 105, -24), (70, 238, 10), 1.0, 1700, (3,)))
+    H = join(mesh(hand, (-34, -48, -28), (30, 56, 30), .42, 11000, (1.0, 2.6, 7)), mesh(hand_gold, (-12, -17, -16), (12, -3, 11), .22, 3000, (1,)))
     out = pathlib.Path(__file__).parents[2] / 'src/level/giantData.ts'
     out.write_text('// Made by tools/assets/giant.py. Corners in units, outward directions, shade, triangles. Corners from `gold` on are gilded.\n/* eslint-disable */\nexport interface Sculpture { unit: number; gold: number; at: string; out: string; shade: string; tri: string }\n'
         f'export const BODY: Sculpture = {pack(B, .01)};\nexport const HAND: Sculpture = {pack(H, .004)};\n')

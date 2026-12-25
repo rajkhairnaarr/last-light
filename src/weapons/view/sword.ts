@@ -1,10 +1,25 @@
 /** The burning sword: hilt and hand in code like the guns, a blade of light, and the fire round it. Grip at the origin, blade along +Y, flat toward Z. */
 import * as THREE from 'three';
 import { rockRelief } from '../../render/relief';
+import { GRIP } from './handData';
 import { assembly, TONE, type P3, type Tone } from './parts';
 
 const GOLD: Tone = { color: 0xc8923a, kind: 1 }, PALE: Tone = { color: 0xe6c27a, kind: 0 }, WRAP: Tone = { color: 0x5a1c14, kind: 3 };
 export const BLADE = { from: 0.1, to: 1.12, half: 0.036 };
+
+/** Cloth or leather round the forearm from k0 to k1; `wide` gives its radius along the way and round it. */
+function sleeve(a: THREE.Vector3, b: THREE.Vector3, k0: number, k1: number, wide: (k: number, angle: number) => number): THREE.BufferGeometry {
+  const rows = Math.max(2, Math.round((k1 - k0) * 28)), g = new THREE.CylinderGeometry(1, 1, 1, 20, rows, true), p = g.getAttribute('position'), v = new THREE.Vector3();
+  const axis = b.clone().sub(a), turn = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), axis.clone().normalize()), long = axis.length();
+  for (let i = 0; i < p.count; i++) {
+    const t = p.getY(i) + 0.5, k = k0 + (k1 - k0) * t, angle = Math.atan2(p.getX(i), p.getZ(i)), r = wide(t, Math.round(angle * 1000) / 1000);
+    v.set(Math.sin(angle) * r, k * long, Math.cos(angle) * r * 0.92).applyQuaternion(turn).add(a);
+    p.setXYZ(i, v.x, v.y, v.z);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+const bytes = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer;
 
 export function buildHilt(): THREE.BufferGeometry {
   const g = assembly();
@@ -26,15 +41,26 @@ export function buildHilt(): THREE.BufferGeometry {
   g.ring(0.026, 0.0052, 0, 0.088, 0.004, PALE);
   g.limb([0, 0.088, -0.013], [0, 0.088, 0.013], 0.017, 0.017, { color: 0xffd890, kind: 1 }, 2.2, 14);
   for (let i = 0; i < 12; i++) { const a = (i * Math.PI) / 6, c = Math.cos(a), s = Math.sin(a), r = i % 2 ? 0.04 : 0.049; g.limb([c * 0.028, 0.088 + s * 0.028, 0.006], [c * r, 0.088 + s * r, 0.006], 0.0036, 0.0008, GOLD, 0.2, 5); }
-  // The hand round the grip.
-  g.limb([0.022, 0.03, 0.022], [0.026, -0.05, 0.026], 0.019, 0.021, TONE.glove, 0, 12);
-  for (let i = 0; i < 4; i++) {
-    const y = 0.040 - i * 0.0235;
-    g.finger([[0.029, y, 0.012], [0.022, y - 0.002, -0.017], [-0.004, y - 0.004, -0.026], [-0.025, y - 0.005, -0.009], [-0.024, y - 0.006, 0.010]], 0.0118);
-  }
-  g.finger([[0.020, 0.012, 0.034], [-0.004, 0.028, 0.031], [-0.022, 0.038, 0.014], [-0.027, 0.043, -0.004]], 0.012);
-  g.limb([0.028, -0.052, 0.030], [0.036, -0.082, 0.052], 0.027, 0.028, TONE.strap, 0, 12);
-  g.arm([0.036, -0.08, 0.052], [0.12, -0.36, 0.26]);
+  // A real hand closed round the grip, in a worn glove. The arm is a part of its own: buildArm.
+  const at = Float32Array.from(new Int16Array(bytes(GRIP.at)), (v) => v * GRIP.unit), fist = new THREE.BufferGeometry();
+  fist.setAttribute('position', new THREE.BufferAttribute(at, 3));
+  fist.setIndex(new THREE.BufferAttribute(new Uint16Array(bytes(GRIP.tri)), 1));
+  fist.computeVertexNormals();
+  g.shape(fist, TONE.glove);
+  return g.merge();
+}
+
+/** Where the arm joins the hand, in the hilt's own frame. */
+export const WRIST = new THREE.Vector3(0.022, -0.025, 0.098);
+/** The arm from the wrist (origin) along +Y. The view aims it at the shoulder every frame, so it always belongs to the player. */
+export function buildArm(): THREE.BufferGeometry {
+  const g = assembly(), a = new THREE.Vector3(), b = new THREE.Vector3(0, 1, 0);
+  g.limb([0, -0.004, 0], [0, 0.05, 0], 0.0265, 0.030, TONE.glove, 0, 16);
+  // The cuff, gold edged, then cloth drawn over the muscle of the forearm: no rings, one shape.
+  g.shape(sleeve(a, b, 0.036, 0.075, (k) => 0.0335 + 0.003 * k), TONE.strap);
+  g.shape(sleeve(a, b, 0.034, 0.040, () => 0.0350), GOLD);
+  g.shape(sleeve(a, b, 0.072, 0.078, () => 0.0385), GOLD);
+  g.shape(sleeve(a, b, 0.072, 1.6, (k, r) => 0.0355 + 0.024 * Math.sin(Math.min(1, k * 4) * 1.7) + 0.0016 * Math.sin(r * 3 + k * 60)), TONE.sleeve);
   return g.merge();
 }
 

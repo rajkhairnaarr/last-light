@@ -31,9 +31,9 @@ export const HEAVY_HEALTH = 210;
 export const CHASE = { total: 14, active: 6 } as const;
 
 /**
- * The story, told in a few lines and by the place itself. The machines put out every light there was. A god stood against them:
- * they tore off its sword arm and the sea took it to the waist. The sword, the last light, fell to the player.
+ * The story, told in a few lines and by the place itself. The machines ended the world. One god came down to stop them:
+ * they tore off its sword arm and the sea took it to the waist. The sword, the last light, chose the player: one ray of hope, and a world to save.
  * All through the fight the god's open hand seems to ask for it back. In the closing scene we learn what it meant.
  */
-export const OPENING = ['The machines put out every light on Earth.', 'A god stood in their way. They tore off its arm.', 'Its sword fell to you.'] as const;
+export const OPENING = ['The machines ended the world in a day.', 'One god came down to stop them. It fell.', 'Its sword chose you. Save what is left.'] as const;
 export const CLOSING = ['Its hand was never asking for the sword.', 'It was letting go.'] as const;

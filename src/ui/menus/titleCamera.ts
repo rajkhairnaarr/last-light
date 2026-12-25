@@ -6,12 +6,12 @@ import type { GameContext } from '../../core/types';
  * at, shown in this order. The field of view is the player's setting.
  */
 export const TITLE_SHOTS: readonly { position: [number, number, number]; target: [number, number, number] }[] = [
+  // The fallen god, right of the title, the burning city behind it.
+  { position: [-58, 44, -96], target: [-246, 100, -96] },
   // Extraction boat at about 65% of the width, clear of the title.
   { position: [17.2, 2.4, -47.6], target: [9.2, 3.4, -56.6] },
   // Onto the foredeck.
   { position: [-3.5, 7.85, -1.2], target: [-2.0, 7.2, -24] },
-  // The aft deck and superstructure.
-  { position: [2.9, 4.85, 28.6], target: [-0.4, 8.8, 0] },
 ];
 /** Metres moved during one shot: sideways and forward, about 3 in all. */
 const TRUCK = 2.6;

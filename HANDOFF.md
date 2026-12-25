@@ -12,9 +12,15 @@ The game is complete from start to finish, without sound (the user's choice). Me
 - **Sword**: the weapon. `src/weapons/createSword.ts` (target choice, charge, cut; numbers in `SWORD`), `player.charge` in `createPlayer.ts`, look in `src/weapons/view/{sword,swordView}.ts`. Waves in `waveData.ts` are sized for it. The guns remain behind `?guns`.
 - **Guns**: `src/weapons/view/{parts,rifle,pistol}.ts`, all built in code. Surfaces (steel, wood, cloth, skin, rain) are in `GUN_SURFACE`.
 - **Rock and decks**: `src/render/relief.ts`. Rock is projected from the world's sides, never from UVs. Cliff shapes are in `src/level/canyon.ts`.
+- **Story**: BRIEF.md, amendment 6. Lines in `src/game/waveData.ts`.
+- **The fallen god**: sculpted by `tools/assets/giant.py` into `src/level/giantData.ts`, placed in `src/level/giant.ts`.
+- **Hands**: real models in `tools/assets/hand/` (MIT), posed by `tools/assets/hands.py`. `giant.py` turns the left one to stone, `grip.py` closes the right one round the sword. The arm is aimed at the shoulder every frame in `swordView.ts`.
+- **The end of the world**: `src/render/apocalypse.ts`: burning city, smoke, lightning, and the shaft of gold on the open hand.
+- **Trailer**: `node tools/visual/trailer.mjs` films the takes from the built game frame by frame (`--stills` for a quick look, `--only a,b`), `--cut` joins them by `trailer-cut.json` with the sound of `trailer-score.py`. Result in `shots/trailer/`, not in git. The client wants tension, not the whole story.
+- `weapons-e2e.mjs` has one old failure (glide speed reads 0.22, it expects -2.5), there since before the giant.
 
 ## What the user wants kept
-- Mood: struggle, doomsday, a bit orange, last of humanity against soulless robots. Warm light means people, cold light means machines. It must stay easy to see on a phone.
+- Mood: divine and awe-inspiring, dark blue storm with gold, last of humanity against soulless robots. No brown, no clutter. Warm light means people, cold light means machines. It must stay easy to see on a phone.
 - Rain, and free flight with great views.
 - Do not copy characters, creatures, logos or text from `reference/`.
 - If a download is blocked, name the file. No silent swap for basic shapes.

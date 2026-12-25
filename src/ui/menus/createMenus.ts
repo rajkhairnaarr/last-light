@@ -117,6 +117,7 @@ export function createMenus(ctx: GameContext): { system: System; open(): void } 
   const { assets, libraries } = credits();
   creditsScroll.append(el('h3', '', 'Textures and sky, from Poly Haven'));
   for (const a of assets) creditsScroll.append(el('p', '', `${a.name}: ${a.author} (${a.licence})`));
+  creditsScroll.append(el('h3', '', 'Hands'), el('p', '', 'Generic hand, WebXR Input Profiles: Amazon (MIT)'));
   creditsScroll.append(el('h3', '', 'Code libraries'));
   for (const l of libraries) creditsScroll.append(el('p', '', l));
   creditsPanel.append(creditsHead, creditsScroll);

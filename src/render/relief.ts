@@ -181,6 +181,10 @@ export function createMarbleMaterial(tex: THREE.Texture | null, lite = false): T
           // Rain has run down it for ages: dark streaks under every ledge, clean stone where it is washed.
           float run = texture2D(uRock, vec2((vFogWorld.x + vFogWorld.z) * 0.045, vFogWorld.y * 0.006)).a;
           diffuseColor.rgb *= (0.62 + 0.75 * r1.a) * (0.45 + 0.55 * r1.b * r2.b) * mix(1.0, 0.50 + 0.9 * run, 1.0 - gilt);
+          // Cracks: thin dark lines that wander across the whole figure.
+          vec2 cq = (gN.y > max(gN.x, gN.z) ? vFogWorld.xz : gN.x > gN.z ? vFogWorld.zy : vFogWorld.xy) * 0.011;
+          float split = abs(texture2D(uRock, cq).a - 0.44 + (r1.a - 0.4) * 0.03);
+          diffuseColor.rgb *= 1.0 - 0.55 * smoothstep(0.010, 0.002, split) * (1.0 - gilt);
           // Moss only where rain lies, and the dark wet foot in the sea.
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.10, 0.28, 0.13), 0.5 * smoothstep(0.72, 0.98, up + (r1.a - 0.4) * 0.5) * (1.0 - gilt));
           diffuseColor.rgb *= 1.0 - 0.6 * smoothstep(5.0, 0.5, vFogWorld.y + (r1.a - 0.4) * 4.0);
@@ -192,6 +196,9 @@ export function createMarbleMaterial(tex: THREE.Texture | null, lite = false): T
         // The low sun behind it runs along its edges and glows through; the sea lights it from below.
         float sun = max(dot(gW, uSunDir) * 0.75 + 0.25, 0.0);
         outgoingLight += diffuseColor.rgb * (vec3(0.085, 0.09, 0.105) + vec3(0.04, 0.17, 0.19) * max(-gW.y * 0.6 + 0.2, 0.0) + uGlowCol * vec3(1.0, 0.80, 0.62) * sun * sun * (0.5 + 5.0 * around * around));
+        // The shaft of light that falls into the open hand (SHAFT in apocalypse.ts).
+        vec2 off = vFogWorld.xz - mix(vec2(-19.0, -124.0), vec2(-44.0, -160.0), (vFogWorld.y - 8.0) / 197.0);
+        outgoingLight += diffuseColor.rgb * vec3(1.0, 0.47, 0.11) * 1.5 * exp(-dot(off, off) / 260.0) * (0.12 + pow(clamp(gW.y * 0.55 + gW.z * 0.2 + gW.x * 0.25 + 0.42, 0.0, 1.2), 2.0)) * smoothstep(2.0, 40.0, vFogWorld.y);
         float metal = smoothstep(2.0, 5.0, vColor.r / max(vColor.b, 0.01));
         outgoingLight += metal * vec3(1.0, 0.50, 0.09) * vColor.r * (0.03 + 1.6 * pow(max(dot(gW, normalize(uSunDir + vec3(0.0, 0.9, 0.0))), 0.0), 3.0) + 1.6 * around * around);
         #include <opaque_fragment>`);

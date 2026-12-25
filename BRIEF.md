@@ -155,3 +155,13 @@ Flying: after leaving the ground, hold jump to fly up, let go to glide down soft
 - Client's idea, in their words: "its fight between last of humanity vs souless robots". They added "no need to design robots rn": the enemies keep their present look until they ask.
 - Mood: the game "should look like the game is about struggle", a "bit orange", "like its doomsday". Storm-shut sky lit from below by burning orange, worn steel world, heavy rain, the low sun and the lamps as the only strong colour.
 - This replaces the bright, delighted dusk of Amendment 1. Still true: never so dark that the play is hard to see.
+
+## AMENDMENT 6: the divine story
+
+Client's words: "the game and kinda become divine", visuals "god tier", "one colour everywhere and nothing is truely huge", then "can you make the story and the trailer", "a bit realistic", "dark blue".
+
+- Client: "apocalyptic with like a little ray of hope by divine intervention", "you're fighting to save the world". So a drowned city burns on the horizon under lightning (`src/render/apocalypse.ts`), and one shaft of gold falls into the god's open hand.
+- The machines ended the world. One god came down to stop them; they tore off its sword arm. Its burning sword, the last light, fell to the player. Five waves of machines come for it, while the last people wait on the boat TERN.
+- All through the game the god's one hand stands open over the sea and seems to ask for the sword back. The closing scene turns that round: it was letting go.
+- Told in a few short lines (`src/game/waveData.ts`) and by the place itself. No more text than that.
+- Look: navy storm, near-black shade, gold only for what is divine or human, cold light for machines. No brown, no clutter.
