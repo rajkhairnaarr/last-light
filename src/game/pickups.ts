@@ -36,7 +36,9 @@ export function createPickups(ctx: GameContext) {
   const group = new THREE.Group();
   group.name = 'pickups';
   const material = new THREE.MeshBasicMaterial({ vertexColors: true });
-  const beamMat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, vertexColors: true, fog: false });
+  const beamMat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, vertexColors: true, fog: false,
+    // Added light has no order: two passes would draw the same picture and make three look the shader up twice a frame.
+    forceSinglePass: true });
   // A soft column of light, bright at the foot: seen from the air and through the rain.
   const beam = new THREE.CylinderGeometry(0.1, 0.2, 5, 8, 1, true).translate(0, 2.4, 0);
   beam.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: beam.getAttribute('position').count }, (_, i) => (beam.getAttribute('position').getY(i) < 1 ? [0.55, 0.24, 0.07] : [0, 0, 0])).flat(), 3));

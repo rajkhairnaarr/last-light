@@ -67,6 +67,7 @@ try {
   // 1. The shipped, empty manifest.
   let page = await open('?q=low');
   await ready(page);
+  await page.evaluate(() => window.__game.ctx.settings.set('showFps', true)); // off by default
   await page.waitForFunction(() => /fps/.test(document.querySelector('.ll-perf')?.textContent ?? ''));
   assert.equal(await page.locator('.ll-loading').count(), 0);
   const overlay = await page.locator('.ll-perf').textContent();
@@ -98,6 +99,8 @@ try {
     const { ctx, engine } = window.__game;
     engine.frozen = true;
     const { renderer, assets } = ctx;
+    // The game's pipeline encodes for the screen itself; this draws past it, so ask three to.
+    renderer.outputColorSpace = 'srgb';
     const model = assets.model('fx_quad');
     let mesh;
     model.traverse((o) => { if (o.isMesh) mesh = o; });

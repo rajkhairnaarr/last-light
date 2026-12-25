@@ -8,7 +8,11 @@ export interface ManifestEntry {
   url: string;
   bytes: number;
   group: AssetGroup;
-  texture?: { colorSpace: 'srgb' | 'linear'; wrap: 'repeat' | 'clamp' | 'mirror'; anisotropy: number };
+  texture?: {
+    colorSpace: 'srgb' | 'linear'; wrap: 'repeat' | 'clamp' | 'mirror'; anisotropy: number;
+    /** 'planes': a WebP of four grey pictures, one per channel (link build). */
+    layout?: 'planes';
+  };
 }
 export interface Manifest { version: number; entries: ManifestEntry[] }
 

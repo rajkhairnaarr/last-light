@@ -4,6 +4,7 @@ import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { applyTextureSettings, within } from './imageTexture';
 import type { ManifestEntry } from './manifest';
 
 const WORKER_HELP = 'This page is not allowed to start the texture decoder (a blob Web Worker is blocked, '
@@ -29,11 +30,6 @@ export function probeBlobWorker(timeoutMs = 8000): Promise<void> {
   });
 }
 
-const within = <T>(work: Promise<T>, what: string, ms = 60_000): Promise<T> => new Promise((resolve, reject) => {
-  const timer = setTimeout(() => reject(new Error(`Timed out while decoding ${what}. Retry.`)), ms);
-  work.then(resolve, reject).finally(() => clearTimeout(timer));
-});
-
 /** Reads the GLB's JSON chunk: only KTX2 textures need the transcoder and its worker. */
 function usesKtx2(data: ArrayBuffer): boolean {
   if (data.byteLength < 20 || new DataView(data).getUint32(0, true) !== 0x46546c67) return true;
@@ -43,18 +39,6 @@ function usesKtx2(data: ArrayBuffer): boolean {
   };
   return !!json.extensionsUsed?.includes('KHR_texture_basisu')
     || !!json.images?.some((i) => i.mimeType === 'image/ktx2' || i.uri?.endsWith('.ktx2'));
-}
-
-/** WebP, used by the link build only. Pixels are stored already flipped, like the KTX2 files. */
-async function plainTexture(data: ArrayBuffer): Promise<THREE.Texture> {
-  const image = await createImageBitmap(new Blob([data], { type: 'image/webp' }), {
-    premultiplyAlpha: 'none', colorSpaceConversion: 'none',
-  });
-  const tex = new THREE.Texture(image);
-  tex.flipY = false;
-  tex.minFilter = THREE.LinearMipmapLinearFilter;
-  tex.addEventListener('dispose', () => image.close());
-  return tex;
 }
 
 export function createDecoders(renderer: THREE.WebGLRenderer, base: string) {
@@ -80,15 +64,7 @@ export function createDecoders(renderer: THREE.WebGLRenderer, base: string) {
 
   return {
     async texture(data: ArrayBuffer, entry: ManifestEntry): Promise<THREE.Texture> {
-      const tex = entry.url.endsWith('.webp') ? await within(plainTexture(data), entry.id) : await compressed(data, entry);
-      const s = entry.texture;
-      tex.name = entry.id;
-      tex.colorSpace = s?.colorSpace === 'linear' ? THREE.NoColorSpace : THREE.SRGBColorSpace;
-      tex.wrapS = tex.wrapT = s?.wrap === 'clamp' ? THREE.ClampToEdgeWrapping
-        : s?.wrap === 'mirror' ? THREE.MirroredRepeatWrapping : THREE.RepeatWrapping;
-      tex.anisotropy = Math.min(s?.anisotropy ?? 4, renderer.capabilities.getMaxAnisotropy());
-      tex.needsUpdate = true;
-      return tex;
+      return applyTextureSettings(await compressed(data, entry), entry, renderer);
     },
     async model(data: ArrayBuffer, entry: ManifestEntry): Promise<GLTF> {
       if (usesKtx2(data)) await prepare();

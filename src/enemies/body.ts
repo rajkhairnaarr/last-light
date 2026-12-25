@@ -334,7 +334,8 @@ export class Bodies {
     this.put(BONE.head);
     // The slit goes out with a stutter when it dies.
     const lit = p.dead < 0 ? 1 : p.dead < 0.7 && Math.sin(p.dead * 47) > p.dead * 1.6 - 0.6 ? 1 : 0;
-    this.data.set([p.fade, heavy > 0 ? 1 : 0, lit, grow], (this.used * ROW + ROW - 1) * 4);
+    const row = (this.used * ROW + ROW - 1) * 4;
+    this.data[row] = p.fade; this.data[row + 1] = heavy > 0 ? 1 : 0; this.data[row + 2] = lit; this.data[row + 3] = grow;
     this.pos.copy(head).addScaledVector(b, -0.13);
     if (this.falling) this.pos.applyMatrix4(this.death);
     const glow = lit * p.fade * (heavy > 0 ? 1.35 : 1);
