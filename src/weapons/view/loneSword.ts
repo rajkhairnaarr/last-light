@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { BLADE, NEAR, bladeMaterial, buildBlade, buildFlames, buildHilt, fireUniforms } from './sword';
+import { BLADE, NEAR, bladeMaterial, buildBlade, buildCut, buildFlames, buildHilt, fireUniforms } from './sword';
 
 /** The burning sword on its own, out in the world, with the track of fire it leaves. For the films; loaded only when asked for. */
-const TRACK = 26;
+/** The track keeps one point every STEP seconds, however often it is updated: the films step unevenly. */
+const TRACK = 26, STEP = 1 / 60, CUTS = 4, CUT_TIME = 0.42;
 export function createLoneSword() {
   const group = new THREE.Group(), sword = new THREE.Group(), fire = fireUniforms();
   const clear = <T extends THREE.Material>(m: T): T => { const s = m as unknown as THREE.ShaderMaterial; s.vertexShader = s.vertexShader.replace(NEAR, ''); return m; };
@@ -23,15 +24,22 @@ export function createLoneSword() {
   }));
   trail.frustumCulled = false; trail.renderOrder = 15;
   group.name = 'lone-sword';
-  group.add(sword, trail);
+  // The game's fire where something is cut.
+  const cuts = Array.from({ length: CUTS }, () => buildCut(fire));
+  group.add(sword, trail, ...cuts.map((c) => c.mesh));
   const low = new THREE.Vector3(), tip = new THREE.Vector3(), was = new THREE.Vector3();
-  let time = 0, fresh = true;
+  let time = 0, fresh = true, since = 0, next = 0;
   return {
     group,
     /** Grip at its origin, blade along +Y, flat toward Z: place, turn and scale this. */
     sword,
     /** The track starts again from here. */
-    reset() { fresh = true; },
+    reset() { fresh = true; for (const c of cuts) c.mesh.visible = false; },
+    /** Fire at a point where something was cut; `angle`: how the line of the cut lies on the screen, radians. */
+    cut(point: THREE.Vector3, angle: number) {
+      const c = cuts[next++ % CUTS];
+      c.mesh.position.copy(point); c.turn.value = -angle; c.age.value = 0; c.mesh.visible = true;
+    },
     /** `heat`: 0 cold steel, 1 burning. `trailing`: how strong the track is at full speed. */
     update(dt: number, heat = 1, trailing = 1) {
       sword.updateMatrixWorld(true);
@@ -39,9 +47,13 @@ export function createLoneSword() {
       low.set(0, BLADE.from, 0).applyMatrix4(sword.matrixWorld); tip.set(0, BLADE.to, 0).applyMatrix4(sword.matrixWorld);
       if (fresh) { for (let i = 0; i < TRACK; i++) { low.toArray(old, i * 6); tip.toArray(old, i * 6 + 3); } speed.value = 0; fresh = false; }
       if (dt <= 0) return;
+      for (const c of cuts) if (c.mesh.visible) { c.age.value += dt / CUT_TIME; c.mesh.visible = c.age.value < 1; }
       const v = tip.distanceTo(was.fromArray(old, 3)) / dt;
       speed.value += (Math.min(1, Math.max(0, v - 4) / 14) * heat * trailing - speed.value) * Math.min(1, dt * 14);
-      old.copyWithin(6, 0, (TRACK - 1) * 6); low.toArray(old, 0); tip.toArray(old, 3); track.getAttribute('position').needsUpdate = true;
+      // The head follows the blade at every update; an older point is left behind only so often.
+      since += dt;
+      if (since >= STEP - 1e-6) { old.copyWithin(6, 0, (TRACK - 1) * 6); since = 0; }
+      low.toArray(old, 0); tip.toArray(old, 3); track.getAttribute('position').needsUpdate = true;
     },
   };
 }
