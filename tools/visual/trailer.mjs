@@ -1,7 +1,7 @@
 /**
  * Films the trailer from the game itself, frame by frame, with a film camera: a 180-degree shutter, a lens with depth
  * of field, halation and grain, 2.39:1. The shots are in film/shots.mjs.
- * node tools/visual/trailer.mjs [--stills] [--only a,b] [--at 0.5,1.2] [--samples n] [--render width] [--msaa] [--port n] [--used]
+ * node tools/visual/trailer.mjs [--stills] [--only a,b] [--at 0.5,1.2] [--samples n] [--render width] [--msaa] [--port n] [--used] [--dist folder]
  *   frames go to shots/trailer/<shot>/; --stills (half size, five a shot) and --at (chosen seconds) to shots/trailer/stills/
  *   --used films only the frames the cut shows
  * node tools/visual/trailer.mjs --cut     joins them by trailer-cut.json to shots/trailer/last-light.mp4
@@ -51,7 +51,7 @@ const samples = Number(arg('samples', stills ? 4 : 8));
 const RW = Number(arg('render', stills ? W : 1440)), RH = Math.round((RW * H) / W);
 const times = arg('at', '').split(',').filter(Boolean).map(Number);
 const only = arg('only', '').split(',').filter(Boolean), todo = SHOTS.filter((s) => !only.length || only.includes(s.id));
-const server = await startServer(resolve(ROOT, 'dist-link'), Number(arg('port', 4195)));
+const server = await startServer(resolve(ROOT, arg('dist', 'dist-link')), Number(arg('port', 4195)));
 let browser;
 try {
   browser = await launchBrowser();
