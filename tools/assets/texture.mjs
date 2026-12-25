@@ -39,6 +39,18 @@ export async function packChannels(pack, maxSize) {
   return { data, width, height };
 }
 
+/** The four channels of an RGBA image as grey planes in a 2 x 2 grid: R G on top, B A below (see src/assets/imageTexture.ts). */
+export function planeAtlas({ data, width, height }) {
+  const atlas = new Uint8Array(width * height * 4);
+  for (let c = 0; c < 4; c++) {
+    const left = (c & 1) * width, top = (c >> 1) * height;
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) atlas[(top + y) * width * 2 + left + x] = data[(y * width + x) * 4 + c];
+    }
+  }
+  return { data: atlas, width: width * 2, height: height * 2 };
+}
+
 export async function loadImage(input, maxSize) {
   const [width, height] = await sizeFor(input, maxSize);
   return rawRGBA(input, width, height);

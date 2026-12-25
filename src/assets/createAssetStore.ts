@@ -2,6 +2,7 @@ import type * as THREE from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { AssetGroup, AssetStore } from '../core/types';
 import type { Decoders } from './decoders';
+import { applyTextureSettings, imageTexture } from './imageTexture';
 import { download, type Fetch } from './download';
 import { parseManifest, type Manifest, type ManifestEntry } from './manifest';
 import { createProgress } from './progress';
@@ -57,6 +58,10 @@ export function createAssetStore(renderer: THREE.WebGLRenderer, options: AssetSt
 
   async function decode(entry: ManifestEntry, data: ArrayBuffer): Promise<Loaded> {
     if (entry.type === 'audio') return { type: 'audio', value: data };
+    // WebP textures need neither a transcoder nor the model loader.
+    if (entry.type === 'texture' && entry.url.endsWith('.webp')) {
+      return { type: 'texture', value: applyTextureSettings(await imageTexture(data, entry), entry, renderer) };
+    }
     const mod = await (decoders ??= import('./decoders').catch((e) => { decoders = undefined; throw e; }));
     instance ??= mod.createDecoders(renderer, base());
     return entry.type === 'texture'
