@@ -1,3 +1,4 @@
+import './fonts/fonts.css';
 import './loadingScreen.css';
 
 export interface LoadingScreen {
@@ -33,6 +34,8 @@ export function createLoadingScreen(ui: HTMLElement): LoadingScreen {
   track.append(bar);
   root.append(title, track, label, retry);
   ui.appendChild(root);
+  // The other weight is wanted later: have it ready, so the first story line is measured in its own letters.
+  void document.fonts?.load('700 16px "LL Cinzel"').catch(() => {});
 
   let shown = 0;
   let failed = false;

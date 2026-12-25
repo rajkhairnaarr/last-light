@@ -115,6 +115,7 @@ export function createMenus(ctx: GameContext): { system: System; open(): void } 
   const creditsScroll = el('div', 'menu-scroll');
   creditsScroll.tabIndex = 0;
   const { assets, libraries } = credits();
+  creditsScroll.append(el('p', '', 'Letters: Cinzel, Natanael Gama (SIL OFL 1.1)'));
   creditsScroll.append(el('h3', '', 'Textures and sky, from Poly Haven'));
   for (const a of assets) creditsScroll.append(el('p', '', `${a.name}: ${a.author} (${a.licence})`));
   creditsScroll.append(el('h3', '', 'Hands'), el('p', '', 'Generic hand, WebXR Input Profiles: Amazon (MIT)'));
