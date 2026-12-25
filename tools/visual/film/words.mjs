@@ -11,12 +11,12 @@ export async function createWords(browser, fonts, W, H) {
     html,body{margin:0;background:transparent;overflow:hidden;width:${W}px;height:${H}px;font-family:Cinzel}
     div{position:absolute;left:0;right:0;text-align:center;white-space:nowrap;line-height:1.2;opacity:0}
     .say{top:70%;font-weight:700;font-size:${H * 0.082}px;color:#f3ead8;text-shadow:0 0 .12em #000b,0 0 .55em #000d,0 0 1.3em #000a}
-    #title{top:33%;font-weight:900;font-size:${H * 0.17}px;letter-spacing:.1em;text-indent:.1em;transform-origin:50% 55%}
+    #title{top:56%;font-weight:900;font-size:${H * 0.17}px;letter-spacing:.1em;text-indent:.1em;transform-origin:50% 55%}
     #title span{position:absolute;left:0;right:0;top:0}
     #glow{color:#ffb646;filter:blur(${H * 0.028}px);opacity:.85}
     #dark{color:#0000;text-shadow:0 .02em .12em #000a,0 0 .5em #0008}
     #stone{color:transparent;-webkit-background-clip:text;background-clip:text}
-    #small{top:60%;font-weight:700;font-size:${H * 0.044}px;letter-spacing:.3em;text-indent:.3em;color:#f3ead8;text-shadow:0 0 .2em #000c,0 0 1em #000c}
+    #small{top:81%;font-weight:700;font-size:${H * 0.044}px;letter-spacing:.3em;text-indent:.3em;color:#f3ead8;text-shadow:0 0 .2em #000c,0 0 1em #000c}
   </style><div class="say" id="say"></div><div id="title"><span id="dark">LAST LIGHT</span><span id="glow">LAST LIGHT</span><span id="stone">LAST LIGHT</span></div><div id="small"></div>`);
   await page.evaluate(() => Promise.all(['700 40px Cinzel', '900 40px Cinzel'].map((f) => document.fonts.load(f))).then(() => document.fonts.ready));
 
