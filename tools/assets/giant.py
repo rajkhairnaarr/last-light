@@ -210,7 +210,7 @@ def god():
         rng = np.random.default_rng(9); top = np.nonzero((m[:, 1] > .15))[0]; high = np.linalg.norm(p - mid, axis=1) < 45; got = np.zeros(len(p), np.float32)
         for part, count, steps, stride, wide in ((high, 420, 260, .25, .6), (~high, 260, 220, .6, 1.8)):
             i = top[part[top]]; i = rng.choice(i, count); way = skin.fall(p[i].astype(np.float64), d, np.array(lo, float), .5, steps, stride).reshape(-1, 3); w = np.repeat(rng.uniform(.35, 1, count), steps) * np.tile(np.clip(np.linspace(0, 6, steps), 0, 1) * np.clip(np.linspace(3, 0, steps), 0, 1), count)
-            j = np.nonzero(part)[0]; far, k = cKDTree(way).query(p[j], workers=2); got[j] = np.clip(1 - far / wide, 0, 1) ** .7 * w[k]
+            j = np.nonzero(part)[0]; far, k = cKDTree(way).query(p[j], 8, distance_upper_bound=wide, workers=2); got[j] = (np.clip(1 - far / wide, 0, 1) ** .7 * np.append(w, 0)[k]).max(1)
         return got
     pic = skin.bake(f, v, t, n, uv, X * 3 // 2, X, [(d, lo, .5, .7, 7, mid), (rough, lo, 1., 5, 55, mid)], gold, rain); return v, n, t, (uv / [X * 1.5, X] * 4095).round(), pic
 HERE = pathlib.Path(__file__).parents[2] / 'src/level'

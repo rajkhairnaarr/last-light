@@ -195,7 +195,7 @@ export function createMarbleMaterial(tex: THREE.Texture | null, skin: THREE.Text
           // Rain has run down it for ages: dark streaks under every ledge, clean stone where it is washed. On the carved god the runs are its own.
           float run = texture2D(uRock, vec2((vFogWorld.x + vFogWorld.z) * 0.045, vFogWorld.y * 0.006)).a;
           diffuseColor.rgb *= mix((0.62 + 0.75 * r1.a) * (0.45 + 0.55 * r1.b * r2.b), 0.9, 0.7 * gilt) * mix(1.0, 0.50 + 0.9 * run, (1.0 - gilt) * (1.0 - 0.55 * skinOn));
-          diffuseColor.rgb *= mix(1.0, 1.25, skinOn) * (1.0 - 0.55 * skin.b);
+          diffuseColor.rgb *= mix(1.0, 1.25, skinOn) * (1.0 - 0.62 * skin.b);
           // Cracks: thin dark lines that wander across the whole figure.
           vec2 cq = (gN.y > max(gN.x, gN.z) ? vFogWorld.xz : gN.x > gN.z ? vFogWorld.zy : vFogWorld.xy) * 0.011;
           float split = abs(texture2D(uRock, cq).a - 0.44 + (r1.a - 0.4) * 0.03);
@@ -210,7 +210,7 @@ export function createMarbleMaterial(tex: THREE.Texture | null, skin: THREE.Text
         float around = 1.0 - max(dot(normal, normalize(vViewPosition)), 0.0);
         vec3 gW = inverseTransformDirection(normal, viewMatrix);
         // The low sun behind it runs along its edges and glows through; the sea lights it from below.
-        float sun = max(dot(gW, uSunDir) * 0.75 + 0.25, 0.0);
+        float sun = max(mix(dot(gW, uSunDir) * 0.75 + 0.25, dot(gW, uSunDir), skinOn), 0.0);
         float open3 = mix(1.0, smoothstep(0.55, 0.95, skin.r), skinOn), face3 = skinOn * smoothstep(118.0, 150.0, vFogWorld.y);
         outgoingLight *= mix(1.0, mix(0.10, 0.34, open3), skinOn);
         outgoingLight += diffuseColor.rgb * (vec3(0.085, 0.09, 0.105) * mix(1.0, 0.35, skinOn) + mix(vec3(0.04, 0.17, 0.19), vec3(0.07, 0.12, 0.20), skinOn) * max(-gW.y * 0.6 + 0.2, 0.0) + uGlowCol * vec3(1.0, 0.80, 0.62) * sun * sun * open3 * (0.5 + 5.0 * around * around));
@@ -218,7 +218,9 @@ export function createMarbleMaterial(tex: THREE.Texture | null, skin: THREE.Text
         outgoingLight *= 1.0 - 0.7 * skin.g * skinOn;
         outgoingLight += skinOn * (1.0 - 0.8 * skin.g) * diffuseColor.rgb * vec3(0.58, 0.72, 1.00) * mix(0.42, 1.75, face3) * cold * (0.25 + 0.75 * skin.r);
         // Something still burns, very deep in the crack under the shut eye.
-        outgoingLight += vec3(1.0, 0.42, 0.05) * 1.5 * skin.g * skin.g * skinOn;
+        outgoingLight += vec3(1.0, 0.42, 0.05) * 1.3 * skin.g * skin.g * skin.g * skinOn;
+        // A thin edge of last sun on the side turned to it, so the head stands off the storm from far away.
+        outgoingLight += skinOn * smoothstep(0.72, 0.96, skin.r) * diffuseColor.rgb * uGlowCol * 2.2 * around * around * around * smoothstep(-0.25, 0.55, dot(gW, uSunDir));
         // The shaft of light that falls into the open hand (SHAFT in apocalypse.ts).
         vec2 off = vFogWorld.xz - mix(vec2(-19.0, -124.0), vec2(-44.0, -160.0), (vFogWorld.y - 8.0) / 197.0);
         outgoingLight += diffuseColor.rgb * vec3(1.0, 0.47, 0.11) * 1.5 * exp(-dot(off, off) / 260.0) * (0.12 + pow(clamp(gW.y * 0.55 + gW.z * 0.2 + gW.x * 0.25 + 0.42, 0.0, 1.2), 2.0)) * smoothstep(2.0, 40.0, vFogWorld.y);
@@ -226,7 +228,7 @@ export function createMarbleMaterial(tex: THREE.Texture | null, skin: THREE.Text
         // Gold keeps no blue of the storm. It mirrors: bright where a bevel looks to the lit horizon or the break in the cloud, deep elsewhere.
         vec3 rW = reflect(normalize(vFogWorld - cameraPosition), gW);
         outgoingLight = mix(outgoingLight, outgoingLight * vec3(0.55, 0.32, 0.10), metal);
-        outgoingLight += metal * vec3(1.0, 0.50, 0.09) * vColor.r * vColor.r * (0.10 + 0.22 * smoothstep(-1.0, 0.2, rW.y) + 1.6 * pow(max(dot(gW, normalize(uSunDir + vec3(0.0, 0.9, 0.0))), 0.0), 3.0) + 1.6 * around * around + 0.6 * exp(-14.0 * (rW.y - 0.12) * (rW.y - 0.12)) + 1.2 * pow(max(dot(rW, uKey), 0.0), 9.0));
+        outgoingLight += metal * vec3(1.0, 0.54, 0.10) * vColor.r * vColor.r * (0.16 + 0.30 * smoothstep(-1.0, 0.2, rW.y) + 1.6 * pow(max(dot(gW, normalize(uSunDir + vec3(0.0, 0.9, 0.0))), 0.0), 3.0) + 1.6 * around * around + 0.6 * exp(-14.0 * (rW.y - 0.12) * (rW.y - 0.12)) + 1.2 * pow(max(dot(rW, uKey), 0.0), 9.0));
         #include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => 'marble';

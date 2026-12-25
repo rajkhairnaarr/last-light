@@ -114,12 +114,20 @@ def crack(p):
         for (ax, ay, aw), (bx, by, bw) in zip(c, c[1:]):
             ex, ey = bx - ax, by - ay; h = np.clip(((x - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey), 0, 1); d = np.hypot(x - ax - ex * h, y - ay - ey * h) - aw - (bw - aw) * h; best = np.minimum(best, d)
     lit = np.clip((1.5 - p[..., 1]) / 2.5, 0, 1) * np.clip((p[..., 1] + 12) / 7, 0, 1) * (np.abs(p[..., 0] + 6.7) < 2.4); return best, lit * np.clip((-best - .12) / .3, 0, 1)
+def lids(d, ax):
+    """The shut eyes, cut afresh over the model's own: a full lid drawn down over the ball, a crease above it, the lower lid tucked under."""
+    x, y, z = np.meshgrid(*ax, indexing='ij', sparse=True); x = np.abs(x) - EYE[0]; y = y - EYE[1]; z = z - EYE[2]; far = np.sqrt((x / 1.35) ** 2 + y ** 2 + (z * .6) ** 2)
+    ball = (np.sqrt((x / 3.35) ** 2 + (y / 2.0) ** 2 + (z / 2.2) ** 2) - 1) * 2; plug = (np.sqrt(((x - 1.0) / 2.5) ** 2 + ((y + 1.0) / 1.8) ** 2 + ((z + 1.1) / 2.0) ** 2) - 1) * 2
+    d = smin(smin(d, plug.astype(np.float32), .7), ball.astype(np.float32), .5); e = np.clip((3.6 - far) / 1.4, 0, 1).astype(np.float32); d = d + (gaussian_filter(np.clip(d, -2, 2), .4 / STEP) - d) * e
+    line = -.95 + .075 * x * x + .03 * x; h = y - line; on = np.clip((3.2 - np.abs(x)) / 1.1, 0, 1) * (z > 0) * np.clip((1.6 - np.abs(h)) / .8, 0, 1)
+    d = d - .16 * on * np.clip(h / .4 + .5, 0, 1) * np.clip(1.5 - h, 0, 1) + .24 * on * np.exp(-((h + .16) / .2) ** 2)
+    fold = y - (1.5 - .10 * x * x + .05 * x); return (d + .16 * np.clip((3.2 - np.abs(x)) / 1.4, 0, 1) * (z > -1) * np.exp(-(fold / .3) ** 2)).astype(np.float32)
+EYE = (5.35, 1.25, 9.15)
 def smin(a, b, k):
     h = np.maximum(k - np.abs(a - b), 0) / k; return np.minimum(a, b) - h * h * k * .25
 def build():
     ax = [np.arange(a, b + STEP, STEP, np.float32) for a, b in zip(LO, HI)]; skin = distance(bare(), ax); d = skin[0].copy()
-    # The lids' outer corners are folded in the model: ease them.
-    g = np.meshgrid(*ax, indexing='ij', sparse=True); e = np.clip(1.6 - np.sqrt((np.abs(g[0]) - 6.9) ** 2 + (g[1] - 1.0) ** 2 + ((g[2] - 11) * .5) ** 2), 0, 1); d = d + (gaussian_filter(np.clip(d, -2, 2), .5 / STEP) - d) * e.astype(np.float32)
+    d = lids(d, ax)
     d = np.maximum(d, (-38 - ax[1])[None, :, None])
     h = np.full(d.shape, GRIN, np.float32); hair(skin).into(h, .1); d = smin(d, h, .35)
     # Solid stone: no hollows behind the lids and the lips.
