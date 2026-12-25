@@ -1,0 +1,5 @@
+face.npz is the head of the MakeHuman base mesh (makehuman/data/3dobjs/base.obj) with these MakeHuman targets added.
+Both are released by the MakeHuman community under CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/).
+Source: https://github.com/makehumancommunity/makehuman, LICENSE.ASSETS.md
+Targets and strength: caucasian-male-young:.8,caucasian-male-old:.2,eye-left-closure:1,eye-right-closure:1,nose-greek-incr:1,nose-width3-decr:.3,mouth-lowerlip-volume-incr:.7,mouth-upperlip-volume-incr:.5,mouth-cupidsbow-incr:.6,l-cheek-bones-incr:.8,r-cheek-bones-incr:.8,chin-bones-incr:.5,chin-width-incr:.5,eyebrows-trans-forward:.5,eyebrows-angle-up:.5,l-eye-scale-incr:.45,r-eye-scale-incr:.45,head-rectangular:.4,mouth-angles-down:.12,nose-scale-vert-incr:.3
+Kept: faces above y = 5.6 and within 1.6 of the middle. v: corners in decimetres. f: four corners a face (the last repeated for three).

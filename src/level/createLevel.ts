@@ -16,7 +16,7 @@ import { createWater, createWaterMaterial } from '../render/water';
 import { disposeVariants, startVariants, tiered } from '../render/variants';
 import { BEACON, BOAT, buildBoat } from './boat';
 import { EAST_FOOT, buildCliff, cliffSpecs, cullCliff } from './canyon';
-import { giantBody, giantHand } from './giant';
+import { GIANT, giantBody, giantHand, giantSkin } from './giant';
 import { DOCK_Y, HUT_LIGHT, buildDock } from './dock';
 import { dress } from './dress';
 import { createShower } from '../render/shower';
@@ -117,7 +117,8 @@ export function createLevel(ctx: GameContext): LevelData {
   tiered([solids[5]], (lite) => createGroundMaterial(tex('sand'), tex('pebbles'), lite));
   tiered([swayMesh, boatMesh], (lite) => createSolidMaterial('sway', tex('steel'), lite));
   tiered(cliffs, (lite) => createRockMaterial('cliff', tex('rock-cliff'), lite));
-  tiered(giant, (lite) => createMarbleMaterial(tex('rock-stone'), lite));
+  const skin = giantSkin();
+  tiered(giant, (lite) => createMarbleMaterial(tex('rock-stone'), skin, GIANT.yaw, lite));
   tiered([water], (lite) => createWaterMaterial(shoreMap, lite));
   later.dispose();
   puffs.push(...extra.puffs);
