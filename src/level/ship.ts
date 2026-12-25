@@ -3,6 +3,7 @@ import { type Colliders, Geo, loft } from './geo';
 import type { Halo, Sway } from '../render/motion';
 import { smooth } from './noise';
 import { swaying } from './props';
+import { BLACK, GILT, HULL_NAVY, PALE, PLATE, SPAR, STEEL, bands, bollard, container, hatch, plate, steelCase, tarpCase, vent, yard } from './cargo';
 
 export const DECK = 3.2, ROOF = 6.2, BRIDGE_TOP = 9.1;
 /** Top of every invisible limit: 9 m above the highest thing anyone can stand on (the top house, 11 m). */
@@ -36,10 +37,13 @@ export const PAINT = {
   teal: [0.04, 0.34, 0.37], clay: [0.50, 0.08, 0.09], sand: [0.66, 0.62, 0.56], teak: [0.50, 0.39, 0.31], timber: [0.36, 0.30, 0.29], dark: [0.055, 0.065, 0.07],
 } satisfies Record<string, P3>;
 
+/** Wet decking, cool and dark; and the lighter of the two case liveries. */
+const DECKING: P3 = [0.27, 0.31, 0.39], STEEL_BODY: P3 = [0.130, 0.190, 0.270];
+
 export function buildShip(g: Geo, wood: Geo, glow: Geo, sway: Geo, halos: Halo[], col: Colliders): void {
   hull(g.tint(PAINT.grey), wood, col);
   house(g.tint(PAINT.cream), glow, col);
-  mast(g.tint(PAINT.buff), glow, sway, halos);
+  mast(g.tint(SPAR), glow, sway, halos);
   aftDeck(g.tint(PAINT.grey), wood, col);
   foreDeck(g.tint(PAINT.grey), wood, glow, col);
 }
@@ -87,7 +91,12 @@ function hull(g: Geo, wood: Geo, col: Colliders): void {
   g.span(-sw, -1.2, STERN - 0.12, sw, DECK, STERN, 0.1);
   g.span(-sw, DECK, STERN - 0.2, sw, DECK + 1.05, STERN, 0.15);
   g.tint(PAINT.grey);
-  wood.add(loft(zs.map((z) => [[-halfWidth(z), DECK, z], [halfWidth(z), DECK, z]] as P3[])), PAINT.teak);
+  wood.add(loft(zs.map((z) => [[-halfWidth(z), DECK, z], [halfWidth(z), DECK, z]] as P3[])), DECKING);
+  // Steel waterway inside the bulwark: the planks end on it.
+  for (const s of [-1, 1]) {
+    const run = zs.filter((z) => z > -33);
+    g.add(loft(run.map((z) => { const w = halfWidth(z); return [[s * (w - 0.62), DECK + 0.004, z], [s * (w - 0.2), DECK + 0.004, z]] as P3[]; }), s < 0), PLATE);
+  }
 
   // Colliders: deck, bulwark, and a tall player-only wall on the same line.
   for (let z = STERN; z > BOW + 4; z -= 4) {
@@ -164,13 +173,13 @@ function house(g: Geo, glow: Geo, col: Colliders): void {
   g.span(-2.3, BRIDGE_TOP + 1.7, 1.2, 2.3, BRIDGE_TOP + 1.86, 6.4, 0.17); col.span(-2.2, BRIDGE_TOP, 1.3, 2.2, BRIDGE_TOP + 1.86, 6.3, 'metal');
   col.cyl(0, BRIDGE_TOP + 1.86, 3.4, 0.3, 6, 'metal', 6); col.cyl(1.5, BRIDGE_TOP + 1.86, 5.2, 0.72, 1.55, 'metal', 8);
   const f = new THREE.CylinderGeometry(0.95, 1.25, 6.4, 14); f.scale(0.85, 1, 1.25);
-  g.tint(PAINT.buff).add(f, 0.15, { x: 0, y: ROOF + 3.2, z: 9.3, rx: 0.08 }, ROOF);
+  g.add(f, HULL_NAVY, { x: 0, y: ROOF + 3.2, z: 9.3, rx: 0.08 }, ROOF);
   const lip = new THREE.CylinderGeometry(1.08, 1.02, 0.5, 14); lip.scale(0.85, 1, 1.25);
   g.add(lip, PAINT.dark, { x: 0, y: ROOF + 6.2, z: 9.55, rx: 0.08 });
   for (const s of [-0.35, 0.35]) g.bar([s, ROOF + 6, 9.5], [s, ROOF + 7.4, 9.7], 0.16, 0.06, 7);
   col.box(0, ROOF, 9.3, 2.1, 5, 2.6, 'metal');
   const ring = new THREE.CylinderGeometry(1.03, 1.075, 1.0, 14); ring.scale(0.85, 1, 1.25);
-  g.add(ring, PAINT.slate, { x: 0, y: ROOF + 5.2, z: 9.46, rx: 0.08 });
+  g.add(ring, GILT, { x: 0, y: ROOF + 5.2, z: 9.46, rx: 0.08 });
   g.tint(PAINT.cream);
   // Life raft canisters and domes.
   for (const s of [-1, 1]) {
@@ -239,18 +248,24 @@ export function festoon(sway: Geo, halos: Halo[], a: P3, b: P3, sag: number, n: 
 function mast(g: Geo, glow: Geo, sway: Geo, halos: Halo[]): void {
   const b = BRIDGE_TOP + 1.8, z = 3.4;
   // Tripod mast with yards: the ship's signature against the sky.
-  g.bar([0, b, z], [0, b + 11.5, z], 0.26, 0.09, 8, 0.1);
-  g.bar([-1.3, b, z + 1.6], [0, b + 6, z], 0.12, 0.09); g.bar([1.3, b, z + 1.6], [0, b + 6, z], 0.12, 0.09);
-  for (const [y, w, r] of [[3.4, 2.6, 0.11], [6.1, 3.4, 0.1], [8.3, 1.9, 0.07]] as const) {
-    g.bar([-w, b + y, z], [w, b + y, z], r, 0.09);
-    for (const s of [-1, 1]) g.bar([s * w * 0.8, b + y, z], [s * w * 0.8, b + y + 1.2, z], 0.045, 0.09, 4);
+  g.bar([0, b, z], [0, b + 11.5, z], 0.26, SPAR, 9, 0.1);
+  g.bar([-1.3, b, z + 1.6], [0, b + 6, z], 0.12, SPAR); g.bar([1.3, b, z + 1.6], [0, b + 6, z], 0.12, SPAR);
+  bands(g, z, b, b + 11.5, 0.26, 0.1, [b + 1.2, b + 4.6, b + 7.3, b + 9.6]);
+  for (const [y, w, r] of [[3.4, 2.6, 0.11], [6.1, 3.4, 0.1], [8.3, 1.9, 0.07]] as const) yard(g, b + y, z, w, r, 0.26 - (0.16 * y) / 11.5);
+  // Radar arrays on their brackets: pale faces, dark backs.
+  for (const [y, w, d, ry] of [[3.6, 2.7, -0.6, 0.35], [6.4, 1.9, -0.4, -0.5]] as const) {
+    g.box(0, b + y, z + d, w, 0.3, 0.3, STEEL, ry, false);
+    g.box(-Math.sin(ry) * 0.16, b + y + 0.05, z + d - Math.cos(ry) * 0.16, w - 0.24, 0.2, 0.04, PALE, ry, false);
+    g.bar([0, b + y - 0.25, z], [0, b + y + 0.05, z + d], 0.06, SPAR, 5);
   }
-  g.box(0, b + 3.6, z - 0.6, 2.7, 0.3, 0.35, 0.2, 0.35, false);
-  g.box(0, b + 6.4, z - 0.4, 1.9, 0.22, 0.25, 0.2, -0.5, false);
-  g.cyl(0, b + 2.9, z, 0.7, 0.5, 0.12, 10);
+  g.cyl(0, b + 2.9, z, 0.7, 0.5, STEEL, 10);
+  g.add(new THREE.TorusGeometry(0.72, 0.028, 4, 14).rotateX(Math.PI / 2), PALE, { x: 0, y: b + 3.55, z });
+  for (let i = 0; i < 6; i++) g.bar([Math.cos(i * 1.047) * 0.72, b + 3.0, z + Math.sin(i * 1.047) * 0.72], [Math.cos(i * 1.047) * 0.72, b + 3.55, z + Math.sin(i * 1.047) * 0.72], 0.022, PALE, 3);
+  // The truck: the one piece of gilding aloft.
+  g.cyl(0, b + 11.2, z, 0.16, 0.3, GILT, 9, 0.12);
   // Stays.
-  for (const [x, y, zz] of [[-4.4, ROOF, 11.5], [4.4, ROOF, 11.5], [-3.2, BRIDGE_TOP, -1], [3.2, BRIDGE_TOP, -1]] as P3[]) g.bar([0, b + 8.6, z], [x, y, zz], 0.025, 0.07, 3);
-  g.bar([0, b + 9.5, z], [0, 18.6, -23.5], 0.025, 0.07, 3);
+  for (const [x, y, zz] of [[-4.4, ROOF, 11.5], [4.4, ROOF, 11.5], [-3.2, BRIDGE_TOP, -1], [3.2, BRIDGE_TOP, -1]] as P3[]) g.bar([0, b + 8.6, z], [x, y, zz], 0.025, BLACK, 3);
+  g.bar([0, b + 9.5, z], [0, 18.6, -23.5], 0.025, BLACK, 3);
   glow.add(new THREE.SphereGeometry(0.16, 8, 6), LAMP, { x: 0, y: b + 11.6, z });
   // Lights strung along the ship: bridge to foremast, bridge to the stern frame.
   for (const s of [-1, 1]) festoon(sway, halos, [s * 3.2, BRIDGE_TOP, -1.1], [s * 0.3, 13.5, -23.4], 1.2, 13, 3);
@@ -259,11 +274,11 @@ function mast(g: Geo, glow: Geo, sway: Geo, halos: Halo[]): void {
 
 function aftDeck(g: Geo, wood: Geo, col: Colliders): void {
   // Port container, half in the dark: foreground frame for the spawn view.
-  g.tint(PAINT.teal).container(-4.95, DECK, 20.5, 6.1, Math.PI / 2, 0.15); col.span(-6.4, DECK, 17.45, -3.75, DECK + 2.55, 23.55, 'metal'); // to the bulwark: nobody drops down behind it
-  g.tint(PAINT.buff);
+  container(g, -4.95, DECK, 20.5, Math.PI / 2, [0.120, 0.165, 0.240], '147'); col.span(-6.4, DECK, 17.45, -3.75, DECK + 2.55, 23.55, 'metal'); // to the bulwark: nobody drops down behind it
+  g.tint(SPAR);
   // Deck crane: pedestal, slewing head, lattice boom swung aft.
-  g.cyl(-4.9, DECK, 15.2, 0.75, 4.2, 0.13, 12, 0.6); col.cyl(-4.9, DECK, 15.2, 0.75, 4.2, 'metal');
-  g.box(-4.9, DECK + 4.2, 15.2, 1.7, 1.3, 1.9, 0.12, 0.3, false);
+  g.cyl(-4.9, DECK, 15.2, 0.75, 4.2, HULL_NAVY, 12, 0.6); for (const y of [0.05, 2.1, 4.05]) g.cyl(-4.9, DECK + y, 15.2, 0.78 - 0.036 * y, 0.14, STEEL, 12); col.cyl(-4.9, DECK, 15.2, 0.75, 4.2, 'metal');
+  g.box(-4.9, DECK + 4.2, 15.2, 1.7, 1.3, 1.9, STEEL, 0.3, false); g.box(-4.9, DECK + 4.72, 15.2, 1.73, 0.09, 1.93, GILT, 0.3, false);
   boom(g, [-4.7, DECK + 5, 15.6], [-1.5, 15, 25.5], 0.42);
   g.bar([-4.9, DECK + 5.4, 15], [-5, DECK + 8.4, 14.4], 0.14, 0.1); g.bar([-5, DECK + 8.4, 14.4], [-1.6, 15, 25.3], 0.03, 0.08, 3);
   // A-frame over the stern.
@@ -274,9 +289,9 @@ function aftDeck(g: Geo, wood: Geo, col: Colliders): void {
   g.bar([-3.0, DECK + 0.6, 27.6], [-1.2, DECK + 0.6, 27.6], 0.4, 0.16, 14);
   for (const s of [-3.05, -1.15]) g.bar([s - 0.05, DECK + 0.6, 27.6], [s + 0.05, DECK + 0.6, 27.6], 0.56, 0.13, 18);
   g.box(-2.1, DECK, 27.6, 2.3, 0.2, 1.3, 0.1); col.box(-2.1, DECK, 27.6, 2.2, 1.12, 1.2, 'metal');
-  // Crates.
-  crate(wood, col, 1.3, 19.6, 1.7, 1.1, 1.3, 0.12); crate(wood, col, 4.6, 17.4, 1.5, 1.95, 1.5, -0.08);
-  crate(wood, col, 4.9, 24.3, 1.4, 1.1, 1.8, 0.05); crate(wood, col, -1.6, 23.4, 1.6, 1.1, 1.2, -0.3);
+  // Cargo.
+  steelCase(g, col, 1.3, 19.6, DECK, 1.7, 1.1, 1.3, 0.12); steelCase(g, col, 4.6, 17.4, DECK, 1.5, 1.95, 1.5, -0.08);
+  steelCase(g, col, 4.9, 24.3, DECK, 1.4, 1.1, 1.8, 0.05, STEEL_BODY); tarpCase(g, col, -1.6, 23.4, DECK, 1.6, 1.1, 1.2, -0.3, 11);
   // Net drums and hose reels.
   g.cyl(5.4, DECK, 21, 0.42, 0.95, 0.14); g.cyl(5.3, DECK, 20, 0.42, 0.95, 0.12); col.box(5.35, DECK, 20.5, 0.8, 0.95, 1.8, 'metal');
 }
@@ -304,28 +319,34 @@ function boom(g: Geo, a: P3, b: P3, w: number): void {
 /** Floor of the foremast lookout. */
 export const NEST = 8.5;
 function foreDeck(g: Geo, wood: Geo, glow: Geo, col: Colliders): void {
-  // Cargo hatch: crouch cover down the middle.
-  g.box(0, DECK, -13.4, 3.6, 0.95, 6.4, 0.15); wood.box(0, DECK + 0.95, -13.4, 3.8, 0.17, 6.6, PAINT.timber);
-  for (let i = 0; i < 5; i++) g.box(0, DECK + 1.12, -15.8 + i * 1.2, 3.8, 0.06, 0.12, 0.17, 0, false);
+  // Cargo hatch: crouch cover down the middle, standing on its steel apron.
+  plate(g, 0, DECK + 0.004, -13.4, 4.6, 7.8);
+  hatch(g, 0, DECK, -13.4);
   col.box(0, DECK, -13.4, 3.8, 1.12, 6.6, 'metal');
   // Containers.
-  g.tint(PAINT.clay).container(4.9, DECK, -9.6, 6.1, Math.PI / 2, 0.12);
+  container(g, 4.9, DECK, -9.6, Math.PI / 2, [0.040, 0.165, 0.210], 'TERN');
   col.span(3.7, DECK, -12.65, 6.4, DECK + 2.55, -6.55, 'metal');
-  g.tint(PAINT.teal).container(-4.85, DECK, -14.4, 6.1, Math.PI / 2, 0.15); col.span(-6.4, DECK, -17.45, -3.65, DECK + 2.55, -11.35, 'metal');
+  container(g, -4.85, DECK, -14.4, -Math.PI / 2, [0.075, 0.120, 0.260], '741'); col.span(-6.4, DECK, -17.45, -3.65, DECK + 2.55, -11.35, 'metal');
   // Beyond the hatch.
-  crate(wood, col, -2.5, -20.3, 1.6, 1.95, 1.5, 0.1); crate(wood, col, 4.0, -21.6, 1.5, 1.1, 1.3, -0.15); crate(wood, col, 0.9, -7.2, 1.6, 1.1, 1.1, 0.08);
-  crate(wood, col, 3.6, -25.2, 1.4, 1.1, 1.4, 0.3); crate(wood, col, -3.7, -24.8, 1.4, 1.1, 1.6, -0.2);
-  g.tint(PAINT.buff);
-  // Foremast: portal legs, crosstree, lamp.
-  g.bar([0, DECK, -23.5], [0, 18.8, -23.5], 0.3, 0.1, 9, 0.13); col.cyl(0, DECK, -23.5, 0.34, 8, 'metal');
-  g.bar([-2.3, 13.6, -23.5], [2.3, 13.6, -23.5], 0.11, 0.1); g.bar([-1.3, 16.4, -23.5], [1.3, 16.4, -23.5], 0.08, 0.1);
+  steelCase(g, col, -2.5, -20.3, DECK, 1.6, 1.95, 1.5, 0.1); steelCase(g, col, 4.0, -21.6, DECK, 1.5, 1.1, 1.3, -0.15, STEEL_BODY); steelCase(g, col, 0.9, -7.2, DECK, 1.6, 1.1, 1.1, 0.08);
+  steelCase(g, col, 3.6, -25.2, DECK, 1.4, 1.1, 1.4, 0.3); tarpCase(g, col, -3.7, -24.8, DECK, 1.4, 1.1, 1.6, -0.2, 23);
+  plate(g, 0, DECK + 0.004, -23.5, 2.2, 2.2);
+  g.tint(SPAR);
+  // Foremast: collared pole, two yards, lamp.
+  g.bar([0, DECK, -23.5], [0, 18.8, -23.5], 0.3, SPAR, 10, 0.13); col.cyl(0, DECK, -23.5, 0.34, 8, 'metal');
+  g.cyl(0, DECK, -23.5, 0.33, 0.14, STEEL, 10);
+  bands(g, -23.5, DECK, 18.8, 0.3, 0.13, [DECK + 1.55, 6.6, 10.4, 12.2, 15.1, 17.6]);
+  g.cyl(0, 18.75, -23.5, 0.17, 0.26, GILT, 9, 0.1);
+  yard(g, 13.6, -23.5, 2.3, 0.11, 0.18); yard(g, 16.4, -23.5, 1.3, 0.08, 0.15);
   // Lookout on the foremast: a double jump up from the tall crate, and the best view on the ship.
-  wood.box(0, NEST - 0.12, -23.5, 2.5, 0.12, 2.3, PAINT.teak, 0, false); col.box(0, NEST - 0.12, -23.5, 2.5, 0.12, 2.3, 'wood');
-  for (const s of [-1, 1]) { g.box(s * 1.21, NEST - 0.2, -23.5, 0.09, 0.26, 2.4, 0.12, 0, false); g.box(0, NEST - 0.2, -23.5 + s * 1.11, 2.5, 0.26, 0.09, 0.12, 0, false); for (const t of [-1, 1]) g.bar([0, NEST - 1.5, -23.5], [s * 1.1, NEST - 0.2, -23.5 + t * 1.0], 0.05, 0.1, 4); }
-  for (const s of [-1, 1]) { g.bar([s * 2.2, 13.5, -23.5], [s * 5.6, DECK + 1, -20.5], 0.025, 0.07, 3); g.bar([s * 0.2, 16.4, -23.5], [s * 4.6, DECK + 1.6, -27], 0.025, 0.07, 3); }
-  g.bar([0, 18, -23.5], [0, DECK + 2.7, -37], 0.03, 0.07, 3);
+  g.box(0, NEST - 0.12, -23.5, 2.5, 0.12, 2.3, PLATE, 0, false); col.box(0, NEST - 0.12, -23.5, 2.5, 0.12, 2.3, 'wood');
+  for (const s of [-1, 1]) { g.box(s * 1.21, NEST - 0.2, -23.5, 0.09, 0.26, 2.4, STEEL, 0, false); g.box(0, NEST - 0.2, -23.5 + s * 1.11, 2.5, 0.26, 0.09, STEEL, 0, false); g.box(s * 1.262, NEST - 0.03, -23.5, 0.012, 0.045, 2.4, GILT, 0, false); g.box(0, NEST - 0.03, -23.5 + s * 1.162, 2.5, 0.045, 0.012, GILT, 0, false); for (const t of [-1, 1]) g.bar([0, NEST - 1.5, -23.5], [s * 1.1, NEST - 0.2, -23.5 + t * 1.0], 0.05, 0.1, 4); }
+  for (const s of [-1, 1]) { g.bar([s * 2.2, 13.5, -23.5], [s * 5.6, DECK + 1, -20.5], 0.025, BLACK, 3); g.bar([s * 0.2, 16.4, -23.5], [s * 4.6, DECK + 1.6, -27], 0.025, BLACK, 3); }
+  g.bar([0, 18, -23.5], [0, DECK + 2.7, -37], 0.03, BLACK, 3);
   // A cargo derrick leaning over the port side.
-  g.bar([-0.3, DECK + 1.6, -23.3], [-6.8, 12.4, -18.5], 0.14, 0.1, 6, 0.09); g.bar([0, 13.6, -23.5], [-6.8, 12.4, -18.5], 0.025, 0.07, 3);
+  g.bar([-0.3, DECK + 1.6, -23.3], [-6.8, 12.4, -18.5], 0.14, SPAR, 8, 0.09); g.bar([0, 13.6, -23.5], [-6.8, 12.4, -18.5], 0.025, BLACK, 3);
+  g.box(-0.3, DECK + 1.4, -23.3, 0.34, 0.4, 0.34, STEEL, 0.6, false); g.box(-6.8, 12.25, -18.5, 0.16, 0.34, 0.3, STEEL, 0.6, false);
+  for (const t of [0.34, 0.68]) g.bar([-0.3 - 6.5 * t, DECK + 1.6 + (12.4 - DECK - 1.6) * t, -23.3 + 4.8 * t], [-0.3 - 6.5 * (t + 0.025), DECK + 1.6 + (12.4 - DECK - 1.6) * (t + 0.025), -23.3 + 4.8 * (t + 0.025)], 0.16, STEEL, 8);
   glow.add(new THREE.SphereGeometry(0.2, 10, 8), LAMP, { x: 0, y: NEST - 0.42, z: -22.7 });
   g.tint(PAINT.slate);
   // Windlass and bitts.
@@ -338,8 +359,7 @@ function foreDeck(g: Geo, wood: Geo, glow: Geo, col: Colliders): void {
     g.add(new THREE.CylinderGeometry(0.26, 0.17, 0.26, 12).rotateZ(-s * Math.PI / 2), PAINT.buff, { x: s * 1.3, y: DECK + 0.6, z: -28.4 });
   }
   g.box(0, DECK, -28.4, 0.7, 0.92, 0.8, PAINT.teal); g.box(0, DECK + 0.92, -28.4, 0.5, 0.1, 0.6, PAINT.buff); col.box(0, DECK, -28.4, 2.6, 1.05, 1.2, 'metal');
-  for (const [x, z] of [[4.9, -20.6], [-5.2, -21], [2.6, -30], [-2.6, -30]] as const) { g.cyl(x, DECK, z, 0.16, 0.6, 0.12, 8); g.cyl(x, DECK, z - 0.6, 0.16, 0.6, 0.12, 8); col.box(x, DECK, z - 0.3, 0.34, 0.6, 0.94, 'metal'); }
-  g.tint(PAINT.cream);
+  for (const [x, z] of [[4.9, -20.6], [-5.2, -21], [2.6, -30], [-2.6, -30]] as const) { bollard(g, x, DECK, z); col.box(x, DECK, z - 0.3, 0.34, 0.6, 0.94, 'metal'); }
   // Mushroom vents.
-  for (const [x, z] of [[-1.5, -8.6], [5.3, -5], [-5.4, -8.6]] as const) { g.cyl(x, DECK, z, 0.2, 0.9, 0.13, 8); g.cyl(x, DECK + 0.9, z, 0.36, 0.22, 0.15, 10); col.cyl(x, DECK, z, 0.3, 1.1, 'metal', 6); }
+  for (const [x, z] of [[-1.5, -8.6], [5.3, -5], [-5.4, -8.6]] as const) { vent(g, x, DECK, z); col.cyl(x, DECK, z, 0.3, 1.1, 'metal', 6); }
 }

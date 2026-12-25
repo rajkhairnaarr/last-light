@@ -7,6 +7,7 @@ import { hash2 } from './noise';
 import { BUOY, IRON, OCHRE, type P3, ROPE, TARP, WHITE, coil, crabPot, floats, hang, heap, lantern, letters, lifeRing, swaying, tarped, tuft, tyre } from './props';
 import { DECK, NEST, PAINT, ROOF, halfWidth, hullAt, sheer } from './ship';
 import { BOULDERS, FLOATERS, coastX, shoreHeight } from './shore';
+import { chain, ropeCoil } from './cargo';
 
 /** Clutter at the edges: what the crew left lying about. Nothing here stands on a walking line. */
 export interface Kit { ship: Geo; wood: Geo; dock: Geo; sway: Geo; halos: Halo[]; puffs: Emitter[]; col: Colliders }
@@ -20,7 +21,7 @@ export function dress(k: Kit): THREE.BufferGeometry {
 
 /** Painted lines on the planks, worn by the same grain as the wood. */
 function marks(w: Geo): void {
-  const Y = DECK + 0.007, white: P3 = [0.62, 0.58, 0.50], yellow: P3 = [0.66, 0.42, 0.10];
+  const Y = DECK + 0.007, white: P3 = [0.50, 0.56, 0.64], yellow: P3 = [0.66, 0.42, 0.10];
   const line = (x0: number, z0: number, x1: number, z1: number, wide: number, c: P3) => {
     const L = Math.hypot(x1 - x0, z1 - z0), g = new THREE.PlaneGeometry(wide, L).rotateX(-Math.PI / 2), p = g.getAttribute('position'), f = new Float32Array(p.count * 4);
     for (let i = 0; i < p.count; i++) f.set([p.getX(i), p.getZ(i), 99, 99], i * 4);
@@ -28,10 +29,9 @@ function marks(w: Geo): void {
     w.add(g, c, { x: (x0 + x1) / 2, y: Y, z: (z0 + z1) / 2, ry: Math.atan2(x1 - x0, z1 - z0) });
   };
   w.cast(false);
-  // Keep-clear frame and chevrons round the hatch.
-  for (const s of [-1, 1]) line(s * 2.2, -17.1, s * 2.2, -9.7, 0.12, yellow);
-  for (const z of [-17.1, -9.7]) line(-2.26, z, 2.26, z, 0.12, yellow);
-  for (let i = 0; i < 9; i++) for (const z of [-17.55, -9.25]) line(-2.0 + i * 0.5, z - 0.22, -1.75 + i * 0.5, z + 0.22, 0.14, i % 2 ? yellow : white);
+  // Keep-clear frame round the hatch apron.
+  for (const s of [-1, 1]) line(s * 2.36, -17.36, s * 2.36, -9.44, 0.07, yellow);
+  for (const z of [-17.36, -9.44]) line(-2.39, z, 2.39, z, 0.07, yellow);
   // Side decks: a walkway line past the house.
   for (const s of [-1, 1]) line(s * 4.85, -3.6, s * 4.85, 13.8, 0.09, yellow);
   // Drop circle for the crane on the aft deck.
@@ -41,7 +41,7 @@ function marks(w: Geo): void {
 }
 
 function aft({ ship: g, wood: w, sway, halos, puffs, col }: Kit): void {
-  coil(g, -2.9, DECK, 32.5, 0.42, 4); coil(g, 5.5, DECK, 22.4, 0.3, 3, [0.20, 0.30, 0.33]); coil(g, -3.2, DECK, 25.4, 0.3, 3);
+  ropeCoil(g, -2.9, DECK, 32.5, 0.42); ropeCoil(g, 5.5, DECK, 22.4, 0.3); ropeCoil(g, -3.2, DECK, 25.4, 0.33);
   g.cast(true); heap(g, 0.2, DECK, 32.6, 1.25, 0.72, 0.6, 5, true); g.cast(false); floats(g, 0.9, DECK + 0.75, 32.2, 3, 4);
   g.cast(true); tarped(g, 3.0, DECK, 32.4, 1.5, 0.95, 1.1, 0.05, 3); g.cast(false); col.box(3.0, DECK, 32.4, 1.6, 0.97, 1.2, 'wood', 0.05);
   for (const y of [0, 0.4]) crabPot(g, 5.45, DECK + y, 28.9, 1.5 + y * 0.3, y ? [0.30, 0.17, 0.10] : undefined);
@@ -78,7 +78,7 @@ function fore({ ship: g, wood: w, sway, halos, col }: Kit): void {
   for (const s of [-1, 1]) {
     const x = s * edge(-31.4, 0.32);
     g.add(new THREE.TorusGeometry(0.24, 0.08, 6, 12), IRON, { x, y: DECK + 0.62, z: -31.4, ry: Math.PI / 2 - s * turn(-31.4) }); g.add(new THREE.CircleGeometry(0.22, 12), [0.02, 0.025, 0.03], { x: x - s * 0.03, y: DECK + 0.62, z: -31.4, ry: -s * (Math.PI / 2 - turn(-31.4)) });
-    for (let i = 0; i < 9; i++) { const t = i / 8; g.add(new THREE.TorusGeometry(0.085, 0.028, 4, 6), IRON, { x: s * 0.75 + (x - s * 0.75) * t, y: DECK + 0.72 - 0.35 * Math.sin(t * Math.PI), z: -28.6 - 2.8 * t, ry: s * 0.6, rz: i % 2 ? 1.4 : 0 }); }
+    chain(g, [s * 0.75, DECK + 0.68, -28.6], [x, DECK + 0.62, -31.4], 0.42);
     // Drum ends and brake wheels.
     g.cyl(s * 0.75, DECK, -29.3, 0.06, 0.9, PAINT.slate, 8); g.add(new THREE.TorusGeometry(0.19, 0.025, 5, 12), BUOY, { x: s * 0.75, y: DECK + 0.95, z: -29.3, rx: 1.1 });
   }
@@ -93,7 +93,7 @@ function fore({ ship: g, wood: w, sway, halos, col }: Kit): void {
       o.x += s * 0.03; letters(g, 'HALDIS'[i], o, u, v, 0.72, WHITE);
     }
   }
-  coil(g, -4.75, DECK, -22.5, 0.32, 4); coil(g, 1.9, DECK, -30.2, 0.3, 3); coil(g, 5.3, DECK, -20.0, 0.22, 2);
+  ropeCoil(g, -4.75, DECK, -22.5, 0.34); ropeCoil(g, 1.9, DECK, -30.2, 0.3); ropeCoil(g, 5.3, DECK, -19.9, 0.24);
   g.cast(true); heap(g, -4.6, DECK, -10.0, 0.75, 0.9, 0.42, 9, true); g.cast(false); floats(g, -4.3, DECK + 0.6, -10.0, 3, 8);
   g.box(6.02, DECK + 0.25, -14.4, 0.24, 0.75, 0.62, BUOY, 0, false); g.add(new THREE.TorusGeometry(0.2, 0.05, 5, 12), WHITE, { x: 5.88, y: DECK + 0.63, z: -14.4, ry: Math.PI / 2 });
   // House front: lanterns under the overhang, a bench, hoses.

@@ -223,7 +223,7 @@ export function createSolidMaterial(kind: 'steel' | 'wood' | 'sway', tex: THREE.
       .replace('#include <common>', '#include <common>\nattribute vec4 aFace; varying vec2 vMetres; varying vec2 vHalf;' + (sway ? `\nattribute vec4 aSway; uniform float uTime;\n${SWAY_GLSL}` : ''))
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMetres = aFace.xy; vHalf = aFace.zw;' + (sway ? '\ntransformed += swayBy( aSway, uTime );' : ''));
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec2 vMetres; varying vec2 vHalf; uniform sampler2D uSurf, uNoise; uniform float uTime; float solidWet, solidDamp; vec3 solidUp;`)
+      .replace('#include <common>', `#include <common>\nvarying vec2 vMetres; varying vec2 vHalf; uniform sampler2D uSurf, uNoise; uniform float uTime; float solidWet, solidDamp, solidDeck; vec3 solidUp;`)
       .replace('#include <fog_pars_fragment>', `#include <fog_pars_fragment>\n#ifdef USE_FOG\n${SKY_GLSL}\n${GLEAM}\n#endif`)
       .replace('#include <normal_fragment_maps>', /* glsl */ `
         {
@@ -267,7 +267,18 @@ export function createSolidMaterial(kind: 'steel' | 'wood' | 'sway', tex: THREE.
           diffuseColor.rgb = mix(diffuseColor.rgb, base * 1.35 + 0.05, 0.45 * edge);
           sl *= 1.0;
           `}
-          solidUp = flatN;
+          solidUp = flatN; solidDeck = 0.0;
+          ${wood ? `
+          // The ship's deck (the one broad sheet at this height): caulked planks, butts staggered, each board its own tone.
+          if (vHalf.x > 98.5 && abs(vFogWorld.y - 3.2) < 0.03 && abs(vFogWorld.x) < 6.6 && flatN.y > 0.9) {
+            solidDeck = 1.0;
+            float bx = vMetres.x / 0.3, id = floor(bx), bz = vFogWorld.z / 2.7 + fract(id * 0.381);
+            float h = fract(sin((id + 17.0 * floor(bz)) * 12.9898) * 43758.5453);
+            vec2 w = max(vec2(fw.x / 0.3, fw.y / 2.7), vec2(1e-4)), d = vec2(0.5) - abs(fract(vec2(bx, bz)) - 0.5);
+            vec2 lines = smoothstep(vec2(0.022, 0.003) + w, vec2(0.022, 0.003), d) * min(vec2(1.0), vec2(0.06, 0.008) / w);
+            diffuseColor.rgb *= (0.78 + 0.44 * h) * (1.0 - 0.72 * max(lines.x, lines.y));
+            sl.x += (step(0.5, fract(bx)) * 2.0 - 1.0) * smoothstep(0.10, 0.03, d.x) * 0.35 * min(1.0, 0.05 / w.x);
+          }` : ''}
           // Decks after rain: damp dark boards, puddles drawn out along the planks. Only on broad level faces.
           solidWet = smoothstep(0.9, 0.98, flatN.y); solidDamp = 0.0;
           float broad = smoothstep(1.2, 3.0, max(vHalf.x, vHalf.y)) * solidWet;
@@ -277,7 +288,7 @@ export function createSolidMaterial(kind: 'steel' | 'wood' | 'sway', tex: THREE.
             ${lite ? 'w2 = mix(w1, tx.a, 0.35);' : 'w2 = texture2D(uNoise, vec2(dp.x * 0.47 + 0.3, dp.y * 0.061)).a;'}
             float w = w1 * 0.62 + w2 * 0.38 + (0.5 - tx.b) * 0.10;
             // All of it is soaked and dark; standing water gathers in the low boards, its edge soft.
-            float pool = smoothstep(0.49, 0.585, w);
+            float pool = smoothstep(0.49, 0.585 + 0.07 * solidDeck, w);
             solidDamp = broad * (0.55 + 0.45 * smoothstep(0.36, 0.54, w));
             solidWet = broad * (0.42 + 0.20 * smoothstep(0.36, 0.54, w) + 0.38 * pool);
             diffuseColor.rgb *= 1.0 - (0.52 + 0.20 * pool) * solidDamp;
@@ -304,7 +315,8 @@ export function createSolidMaterial(kind: 'steel' | 'wood' | 'sway', tex: THREE.
         vec3 rr = reflect(wv, rn); rr.y = abs(rr.y) + 0.02;
         float fr = 0.05 + mix(0.58, 0.92, pud) * pow(1.0 - max(dot(-wv, rn), 0.0), 2.7);
         rr = normalize(rr);
-        outgoingLight = mix(outgoingLight, ${lite && !sway ? 'atmoMirrorL(vFogWorld, rr, mix(3.5, 1.9, pud), atmoAir)' : 'atmoMirror(vFogWorld, rr, mix(3.5, 1.9, pud))'} * vec3(0.64, 0.67, 0.71), fr * solidWet);
+        fr *= 1.0 - solidDeck * (0.18 + 0.30 * pud);
+        outgoingLight = mix(outgoingLight, ${lite && !sway ? 'atmoMirrorL(vFogWorld, rr, mix(3.5, 1.9, pud), atmoAir)' : 'atmoMirror(vFogWorld, rr, mix(3.5, 1.9, pud))'} * vec3(0.64, 0.67, 0.71) * (1.0 - 0.34 * solidDeck), fr * solidWet);
         outgoingLight += atmoStreak(rr) * solidWet * (0.12 + fr) * 1.15 * smoothstep(0.0, 0.6, atmoSun(vFogWorld) + 0.35);
         outgoingLight += lampGleam(vFogWorld, rr) * solidWet * (0.35 + 0.65 * pud);
       }

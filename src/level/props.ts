@@ -39,7 +39,7 @@ export function heap(g: Geo, x: number, y: number, z: number, rx: number, rz: nu
   g.add(finish(pos, face, idx), tone, undefined, y - 0.4);
 }
 /** Tarp pulled over a box and lashed: soft shoulders, a skirt that flares. */
-export function tarped(g: Geo, x: number, y: number, z: number, sx: number, h: number, sz: number, ry: number, seed: number, tone: P3 = TARP): void {
+export function tarped(g: Geo, x: number, y: number, z: number, sx: number, h: number, sz: number, ry: number, seed: number, tone: P3 = TARP, rope: P3 = ROPE): void {
   const pos: number[] = [], face: number[] = [], idx: number[] = [], n = 20;
   const rows: [number, number][] = [[0, 1.10], [0.10, 1.07], [0.55, 1.0], [0.90, 0.985], [1.0, 0.90], [1.03, 0.45], [1.04, 0]];
   const c = Math.cos(ry), s = Math.sin(ry);
@@ -55,7 +55,7 @@ export function tarped(g: Geo, x: number, y: number, z: number, sx: number, h: n
   // Lashings.
   for (const k of [-0.28, 0.28]) {
     const at = (u: number, yy: number): P3 => [x + k * sx * c + u * s, yy, z - k * sx * s + u * c];
-    g.bar(at(-sz / 2 - 0.03, y + 0.1), at(-sz / 2 - 0.02, y + h), 0.022, ROPE, 4); g.bar(at(-sz / 2, y + h * 1.03), at(sz / 2, y + h * 1.03), 0.022, ROPE, 4); g.bar(at(sz / 2 + 0.02, y + h), at(sz / 2 + 0.03, y + 0.1), 0.022, ROPE, 4);
+    g.bar(at(-sz / 2 - 0.03, y + 0.1), at(-sz / 2 - 0.02, y + h), 0.022, rope, 4); g.bar(at(-sz / 2, y + h * 1.03), at(sz / 2, y + h * 1.03), 0.022, rope, 4); g.bar(at(sz / 2 + 0.02, y + h), at(sz / 2 + 0.03, y + 0.1), 0.022, rope, 4);
   }
 }
 function finish(pos: number[], face: number[], idx: number[]): THREE.BufferGeometry {
