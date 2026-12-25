@@ -29,7 +29,7 @@
 @keyframes menu-in { from { opacity: 0; } }
 
 .menu-root h1, .menu-root h2, .menu-root h3, .menu-root p { margin: 0; }
-.menu-root h2 { font-size: 17px; font-weight: 500; letter-spacing: 0.34em; text-transform: uppercase; }
+.menu-root h2 { font: 700 18px/1.4 var(--font-cut); letter-spacing: 0.16em; text-transform: uppercase; color: #ecd9a8; }
 .menu-root h3 { margin: 18px 0 4px; font-size: 11px; font-weight: 600; letter-spacing: 0.24em; text-transform: uppercase; color: var(--ink-soft); }
 
 .menu-panel {
@@ -78,13 +78,15 @@
 .menu-title h1 {
   margin: 0 0 14px;
   padding-left: 16px;
-  font-size: clamp(40px, min(7.2vw, 17.3vh), 88px);
-  font-weight: 300;
-  letter-spacing: 0.14em;
+  font-family: var(--font-cut);
+  font-size: clamp(36px, min(7vw, 15.5vh), 88px);
+  font-weight: 900;
+  letter-spacing: 0.08em;
   line-height: 1;
   white-space: nowrap;
-  color: #f4e6c4;
-  text-shadow: 0 0 36px rgba(255, 176, 96, 0.45), 0 2px 14px rgba(6, 14, 24, 0.7);
+  /* Pale gold, like stone with the light on it. */
+  color: #ecd9a8;
+  text-shadow: 0 1px 0 rgba(74, 48, 24, 0.9), 0 0 36px rgba(255, 176, 96, 0.4), 0 2px 14px rgba(6, 14, 24, 0.75);
 }
 .menu-title .menu-btn {
   width: var(--wide);
