@@ -111,7 +111,7 @@ export function steelCase(g: Geo, col: Colliders, x: number, z: number, y: numbe
   if (h > 1.5) { unit(b, 0, sx, h / 2, sz, body, false, false); unit(b, h / 2, sx, h / 2, sz, STEEL.map((v) => v * 0.62) as P3, true); }
   else unit(b, 0, sx, h, sz, body, true);
   place(g, b, x, y, z, ry);
-  col.box(x, y, z, sx, h, sz, 'wood', ry);
+  col.box(x, y, z, sx, h, sz, 'metal', ry);
 }
 
 /** A case under a lashed tarpaulin. */
