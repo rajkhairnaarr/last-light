@@ -4,7 +4,7 @@
     {
       "id": "sky-dusk",
       "type": "texture",
-      "url": "sky-dusk.f419ea6c.webp",
+      "url": "sky-dusk.47b54265.webp",
       "bytes": 165580,
       "group": "first",
       "texture": {
@@ -16,73 +16,79 @@
     {
       "id": "rock-cliff",
       "type": "texture",
-      "url": "rock-cliff.3d7487fc.webp",
-      "bytes": 2188508,
+      "url": "rock-cliff.8bfc2589.webp",
+      "bytes": 1300700,
       "group": "first",
       "texture": {
         "colorSpace": "linear",
         "wrap": "repeat",
-        "anisotropy": 1
+        "anisotropy": 1,
+        "layout": "planes"
       }
     },
     {
       "id": "rock-stone",
       "type": "texture",
-      "url": "rock-stone.8bad6a08.webp",
-      "bytes": 2153280,
+      "url": "rock-stone.793ddd7c.webp",
+      "bytes": 1334848,
       "group": "first",
       "texture": {
         "colorSpace": "linear",
         "wrap": "repeat",
-        "anisotropy": 1
+        "anisotropy": 1,
+        "layout": "planes"
       }
     },
     {
       "id": "steel",
       "type": "texture",
-      "url": "steel.1e03760e.webp",
-      "bytes": 2077976,
+      "url": "steel.b72a0519.webp",
+      "bytes": 1347516,
       "group": "first",
       "texture": {
         "colorSpace": "linear",
         "wrap": "repeat",
-        "anisotropy": 1
+        "anisotropy": 1,
+        "layout": "planes"
       }
     },
     {
       "id": "planks",
       "type": "texture",
-      "url": "planks.34c3c6e8.webp",
-      "bytes": 1967798,
+      "url": "planks.ea9726f3.webp",
+      "bytes": 1076164,
       "group": "first",
       "texture": {
         "colorSpace": "linear",
         "wrap": "repeat",
-        "anisotropy": 2
+        "anisotropy": 2,
+        "layout": "planes"
       }
     },
     {
       "id": "sand",
       "type": "texture",
-      "url": "sand.77eaf8fd.webp",
-      "bytes": 2127140,
+      "url": "sand.75ce63ee.webp",
+      "bytes": 748146,
       "group": "first",
       "texture": {
         "colorSpace": "linear",
         "wrap": "repeat",
-        "anisotropy": 2
+        "anisotropy": 2,
+        "layout": "planes"
       }
     },
     {
       "id": "pebbles",
       "type": "texture",
-      "url": "pebbles.8a0be22d.webp",
-      "bytes": 2679860,
+      "url": "pebbles.87813a41.webp",
+      "bytes": 1830064,
       "group": "first",
       "texture": {
         "colorSpace": "linear",
         "wrap": "repeat",
-        "anisotropy": 1
+        "anisotropy": 1,
+        "layout": "planes"
       }
     }
   ]
