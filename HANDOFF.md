@@ -8,7 +8,7 @@ The game is complete from start to finish, without sound (the user's choice). Me
 - **Loop**: `src/game/` (`waveData.ts` numbers, `waves.ts` director, `pickups.ts`, `runSystem.ts` boarding, closing scene, records). If the last two robots hide for 25 s, `hunt()` sends them to the player.
 - **Free roam**: `src/game/roam.ts`, flag `ctx.run.roam`. No objectives, damage or saving; robots ignore the player until fired on. Check: `node tools/visual/roam-e2e.mjs`.
 - **Temple in the sky**: `src/level/temple.ts` (place it with `TEMPLE`; its sun ring frames the real sun, so keep `yaw` near the sun azimuth), flames in `src/render/fire.ts`. The ring is the **quantum furnace** (`src/render/furnace.ts`): wakes when the player is near, and flying through it calls `player.fling`. No robots or pickups up there. Check: `node tools/visual/temple-e2e.mjs`, pictures: `node tools/visual/look.mjs temple`.
-- **Robots**: `src/enemies/body.ts` look, `brain.ts` behaviour (armoured ones walk and never hide), `rescue.ts` moves a stuck one, only while unseen.
+- **Robots**: `src/enemies/machine.ts` the model (one instanced shape, 13 bones), `body.ts` one draw for all of them posed by a bone texture, `brain.ts` behaviour (armoured ones walk and never hide), `rescue.ts` moves a stuck one, only while unseen.
 - **Sword**: the weapon. `src/weapons/createSword.ts` (target choice, charge, cut; numbers in `SWORD`), `player.charge` in `createPlayer.ts`, look in `src/weapons/view/{sword,swordView}.ts`. Waves in `waveData.ts` are sized for it. The guns remain behind `?guns`.
 - **Guns**: `src/weapons/view/{parts,rifle,pistol}.ts`, all built in code. Surfaces (steel, wood, cloth, skin, rain) are in `GUN_SURFACE`.
 - **Rock and decks**: `src/render/relief.ts`. Rock is projected from the world's sides, never from UVs. Cliff shapes are in `src/level/canyon.ts`.
@@ -16,7 +16,8 @@ The game is complete from start to finish, without sound (the user's choice). Me
 - **The fallen god**: sculpted by `tools/assets/giant.py` into `src/level/giantData.ts`, placed in `src/level/giant.ts`.
 - **Hands**: real models in `tools/assets/hand/` (MIT), posed by `tools/assets/hands.py`. `giant.py` turns the left one to stone, `grip.py` closes the right one round the sword. The arm is aimed at the shoulder every frame in `swordView.ts`.
 - **The end of the world**: `src/render/apocalypse.ts`: burning city, smoke, lightning, and the shaft of gold on the open hand.
-- **Trailer**: `node tools/visual/trailer.mjs` films the takes from the built game frame by frame (`--stills` for a quick look, `--only a,b`), `--cut` joins them by `trailer-cut.json` with the sound of `trailer-score.py`. Result in `shots/trailer/`, not in git. The client wants tension, not the whole story.
+- **Trailer**: `node tools/visual/trailer.mjs` films the built game with a film camera (shutter blur, depth of field, grain, 24 fps, 2.39:1). Shots, with every option explained at the top: `tools/visual/film/shots.mjs`. `--stills --only a,b` for a quick look, `--used --render 1280` for the real thing (only the frames the cut shows; run shots in parallel on different `--port`), `--cut` joins them by `trailer-cut.json`, whose `cues` drive the sound of `trailer-score.py`. The flying sword without a hand is `src/weapons/view/loneSword.ts`, loaded only for this. No person is shown: the owner turned the figure down.
+- **Letters**: Cinzel, embedded in `src/ui/fonts/` (the artifact host serves no font files); `subset.py` there remakes the subsets.
 - `weapons-e2e.mjs` has one old failure (glide speed reads 0.22, it expects -2.5), there since before the giant.
 
 ## What the user wants kept

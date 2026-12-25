@@ -1,8 +1,9 @@
 /**
  * Films the trailer from the game itself, frame by frame, with a film camera: a 180-degree shutter, a lens with depth
  * of field, halation and grain, 2.39:1. The shots are in film/shots.mjs.
- * node tools/visual/trailer.mjs [--stills] [--only a,b] [--at 0.5,1.2] [--samples n] [--render width] [--msaa] [--port n]
+ * node tools/visual/trailer.mjs [--stills] [--only a,b] [--at 0.5,1.2] [--samples n] [--render width] [--msaa] [--port n] [--used]
  *   frames go to shots/trailer/<shot>/; --stills (half size, five a shot) and --at (chosen seconds) to shots/trailer/stills/
+ *   --used films only the frames the cut shows
  * node tools/visual/trailer.mjs --cut     joins them by trailer-cut.json to shots/trailer/last-light.mp4
  *   an entry: [shot, from, to, speed?], or a number of seconds of black.
  */
@@ -21,22 +22,25 @@ const has = (n) => process.argv.includes('--' + n), arg = (n, d) => { const i = 
 const FPS = 24, out = resolve(ROOT, 'shots/trailer'), stills = has('stills');
 const W = stills ? 960 : 1920, H = stills ? 402 : 804;
 
+/** The cut: take, from, to in seconds, and how fast. A bare number is black for that long. `cues`: when the score does what (see trailer-score.py). */
+const { cut: CUT, cues } = JSON.parse(readFileSync(resolve(ROOT, 'tools/visual/trailer-cut.json')));
+const frameOf = (from, speed, i) => Math.floor(from * FPS + i * speed + 1e-6), lengthOf = ([, from, to, speed = 1]) => Math.round(((to - from) * FPS) / speed);
+const used = new Set(CUT.filter(Array.isArray).flatMap((c) => Array.from({ length: lengthOf(c) }, (_, i) => `${c[0]}/${frameOf(c[1], c[3] ?? 1, i)}`)));
+
 if (has('cut')) {
-  /** The cut: take, from, to in seconds, and how fast. A bare number is black for that long. */
-  const CUT = JSON.parse(readFileSync(resolve(ROOT, 'tools/visual/trailer-cut.json')));
   const black = join(out, 'black.jpg'), frames = [], hits = [];
   mkdirSync(out, { recursive: true });
   await sharp({ create: { width: W, height: H, channels: 3, background: '#000' } }).jpeg().toFile(black);
   for (const c of CUT) {
     hits.push([frames.length / FPS, typeof c === 'number' ? 'black' : c[0]]);
     if (typeof c === 'number') { for (let i = 0; i < Math.round(c * FPS); i++) frames.push(black); continue; }
-    const [id, from, to, speed = 1] = c;
-    for (let i = 0; i < Math.round(((to - from) * FPS) / speed); i++) frames.push(join(out, id, `${String(Math.floor(from * FPS + i * speed + 1e-6)).padStart(4, '0')}.jpg`));
+    const [id, from, , speed = 1] = c;
+    for (let i = 0; i < lengthOf(c); i++) frames.push(join(out, id, `${String(frameOf(from, speed, i)).padStart(4, '0')}.jpg`));
   }
   const gone = frames.find((f) => !existsSync(f)); if (gone) throw new Error(`missing ${gone}`);
   const file = join(out, 'list.txt'), sound = join(out, 'score.wav');
   writeFileSync(file, frames.map((f) => `file '${f}'\nduration ${1 / FPS}`).join('\n'));
-  writeFileSync(join(out, 'hits.json'), JSON.stringify({ length: frames.length / FPS, hits }));
+  writeFileSync(join(out, 'hits.json'), JSON.stringify({ length: frames.length / FPS, hits, cues }));
   const score = spawnSync('python3', [resolve(ROOT, 'tools/visual/trailer-score.py'), join(out, 'hits.json'), sound], { stdio: 'inherit' }); if (score.status) process.exit(score.status);
   const r = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', file, '-i', sound, '-r', String(FPS), '-c:a', 'aac', '-b:a', '192k', '-shortest', '-c:v', 'libx264', '-preset', 'slow', '-crf', '20', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', join(out, 'last-light.mp4')], { stdio: 'inherit' });
   process.exit(r.status);
@@ -65,6 +69,8 @@ try {
     await page.evaluate(installLens);
     const total = Math.round(shot.sec * FPS);
     const want = new Set((times.length ? times.map((t) => Math.round(t * FPS)) : stills ? [0.15, 0.35, 0.55, 0.75, 0.95].map((k) => Math.round(k * total)) : Array.from({ length: total }, (_, i) => i)).filter((i) => i < total));
+    if (has('used')) for (const i of [...want]) if (!used.has(`${shot.id}/${i}`)) want.delete(i);
+    if (!want.size) { await page.close(); continue; }
     const last = Math.max(...want);
     let exposed = 0, developed = 0;
     const n = shot.samples && !has('samples') && !stills ? shot.samples : samples;
