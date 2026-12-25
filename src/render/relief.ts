@@ -164,43 +164,69 @@ export function createRockMaterial(kind: 'cliff' | 'stone' | 'arch', tex: THREE.
   return m;
 }
 
-/** The giant: smooth pale marble that keeps its own glimmer in the storm, hairline veins, gilding. Two texture reads, far cheaper than the cliffs. */
-export function createMarbleMaterial(tex: THREE.Texture | null, lite = false): THREE.Material {
+/**
+ * The giant: smooth pale marble that keeps its own glimmer in the storm, gilding. Far cheaper than the cliffs.
+ * `skin` is the picture from giant-skin.webp, for corners that have a uv: x and y of the direction in the god's own frame (turned by `yaw`), then open sky, gold light and rain at half the size.
+ */
+export function createMarbleMaterial(tex: THREE.Texture | null, skin: THREE.Texture, yaw: number, lite = false): THREE.Material {
   const m = litMaterial(lite, true, { specular: 0x30303a, shininess: 30 }), map = { value: tex ?? flatTexture(128, 128, 230, 110) };
+  const c = Math.cos(yaw), k = Math.sin(yaw), own = { value: skin }, turn = { value: new THREE.Matrix3(c, 0, k, 0, 1, 0, -k, 0, c) };
+  // The cold light from the break in the storm: high, from the side of the broken temple, so the face is carved by it.
+  const key = { value: new THREE.Vector3(k * 0.52 - c * 0.76, 0.40, c * 0.52 + k * 0.76).normalize() };
   m.onBeforeCompile = (s) => {
     bindAtmosphere(s);
-    s.uniforms.uRock = map;
+    Object.assign(s.uniforms, { uRock: map, uSkin: own, uTurn: turn, uKey: key });
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vSkin;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSkin = uv;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2D uRock;')
+      .replace('#include <common>', '#include <common>\nuniform sampler2D uRock, uSkin; uniform mat3 uTurn; uniform vec3 uKey; varying vec2 vSkin; float skinOn = 0.0; vec3 skin = vec3(1.0, 0.0, 0.0);')
       .replace('#include <normal_fragment_maps>', /* glsl */ `
         {
+          vec2 at = vSkin * vec2(0.4, 1.0), carved = vec2(texture2D(uSkin, at, -0.7).r, texture2D(uSkin, at + vec2(0.4, 0.0), -0.7).r);
+          vec3 sky3 = texture2D(uSkin, at * 0.5 + vec2(0.8, 0.0)).rgb;
+          if (vSkin.x > 0.0001 && carved.x + carved.y > 0.01) {
+            skinOn = 1.0; skin = sky3; carved = carved * 2.0 - 1.0;
+            float deep = sqrt(max(1.0 - dot(carved, carved), 0.0)) * (dot(inverseTransformDirection(normal, viewMatrix), uTurn[2]) < 0.0 ? -1.0 : 1.0);
+            normal = normalize((viewMatrix * vec4(uTurn * vec3(carved, deep), 0.0)).xyz);
+          }
           vec3 gN = abs(inverseTransformDirection(normal, viewMatrix)), wp = vFogWorld * 0.06;
           vec2 q = gN.y > max(gN.x, gN.z) ? wp.xz : gN.x > gN.z ? wp.zy : wp.xy;
           vec4 r1 = texture2D(uRock, q), r2 = texture2D(uRock, q * 3.3 + 0.4);
           float gilt = smoothstep(2.0, 5.0, diffuseColor.r / max(diffuseColor.b, 0.01)), up = inverseTransformDirection(normal, viewMatrix).y;
-          // Rain has run down it for ages: dark streaks under every ledge, clean stone where it is washed.
+          // Rain has run down it for ages: dark streaks under every ledge, clean stone where it is washed. On the carved god the runs are its own.
           float run = texture2D(uRock, vec2((vFogWorld.x + vFogWorld.z) * 0.045, vFogWorld.y * 0.006)).a;
-          diffuseColor.rgb *= (0.62 + 0.75 * r1.a) * (0.45 + 0.55 * r1.b * r2.b) * mix(1.0, 0.50 + 0.9 * run, 1.0 - gilt);
+          diffuseColor.rgb *= mix((0.62 + 0.75 * r1.a) * (0.45 + 0.55 * r1.b * r2.b), 0.9, 0.7 * gilt) * mix(1.0, 0.50 + 0.9 * run, (1.0 - gilt) * (1.0 - 0.55 * skinOn));
+          diffuseColor.rgb *= mix(1.0, 1.25, skinOn) * (1.0 - 0.55 * skin.b);
           // Cracks: thin dark lines that wander across the whole figure.
           vec2 cq = (gN.y > max(gN.x, gN.z) ? vFogWorld.xz : gN.x > gN.z ? vFogWorld.zy : vFogWorld.xy) * 0.011;
           float split = abs(texture2D(uRock, cq).a - 0.44 + (r1.a - 0.4) * 0.03);
-          diffuseColor.rgb *= 1.0 - 0.55 * smoothstep(0.010, 0.002, split) * (1.0 - gilt);
+          diffuseColor.rgb *= 1.0 - 0.55 * smoothstep(0.010, 0.002, split) * (1.0 - gilt) * (1.0 - skinOn * smoothstep(120.0, 135.0, vFogWorld.y));
           // Moss only where rain lies, and the dark wet foot in the sea.
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.10, 0.28, 0.13), 0.5 * smoothstep(0.72, 0.98, up + (r1.a - 0.4) * 0.5) * (1.0 - gilt));
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.10, 0.28, 0.13), 0.5 * smoothstep(0.72, 0.98, up + (r1.a - 0.4) * 0.5) * (1.0 - gilt) * (1.0 - 0.8 * skinOn));
           diffuseColor.rgb *= 1.0 - 0.6 * smoothstep(5.0, 0.5, vFogWorld.y + (r1.a - 0.4) * 4.0);
-          normal = normalize(normal + (viewMatrix * vec4(vec3(r2.x - 0.5, r2.y - 0.5, 0.5 - r2.x) * 0.9, 0.0)).xyz);
+          diffuseColor.rgb *= mix(1.0, 0.10 + 0.90 * skin.r, skinOn);
+          normal = normalize(normal + (viewMatrix * vec4(vec3(r2.x - 0.5, r2.y - 0.5, 0.5 - r2.x) * mix(0.9, 0.5, skinOn) * (1.0 - 0.8 * gilt), 0.0)).xyz);
         }`)
       .replace('#include <opaque_fragment>', `
         float around = 1.0 - max(dot(normal, normalize(vViewPosition)), 0.0);
         vec3 gW = inverseTransformDirection(normal, viewMatrix);
         // The low sun behind it runs along its edges and glows through; the sea lights it from below.
         float sun = max(dot(gW, uSunDir) * 0.75 + 0.25, 0.0);
-        outgoingLight += diffuseColor.rgb * (vec3(0.085, 0.09, 0.105) + vec3(0.04, 0.17, 0.19) * max(-gW.y * 0.6 + 0.2, 0.0) + uGlowCol * vec3(1.0, 0.80, 0.62) * sun * sun * (0.5 + 5.0 * around * around));
+        float open3 = mix(1.0, smoothstep(0.55, 0.95, skin.r), skinOn), face3 = skinOn * smoothstep(118.0, 150.0, vFogWorld.y);
+        outgoingLight *= mix(1.0, mix(0.10, 0.34, open3), skinOn);
+        outgoingLight += diffuseColor.rgb * (vec3(0.085, 0.09, 0.105) * mix(1.0, 0.35, skinOn) + mix(vec3(0.04, 0.17, 0.19), vec3(0.07, 0.12, 0.20), skinOn) * max(-gW.y * 0.6 + 0.2, 0.0) + uGlowCol * vec3(1.0, 0.80, 0.62) * sun * sun * open3 * (0.5 + 5.0 * around * around));
+        float cold = max(dot(gW, uKey), 0.0);
+        outgoingLight *= 1.0 - 0.7 * skin.g * skinOn;
+        outgoingLight += skinOn * (1.0 - 0.8 * skin.g) * diffuseColor.rgb * vec3(0.58, 0.72, 1.00) * mix(0.42, 1.75, face3) * cold * (0.25 + 0.75 * skin.r);
+        // Something still burns, very deep in the crack under the shut eye.
+        outgoingLight += vec3(1.0, 0.42, 0.05) * 1.5 * skin.g * skin.g * skinOn;
         // The shaft of light that falls into the open hand (SHAFT in apocalypse.ts).
         vec2 off = vFogWorld.xz - mix(vec2(-19.0, -124.0), vec2(-44.0, -160.0), (vFogWorld.y - 8.0) / 197.0);
         outgoingLight += diffuseColor.rgb * vec3(1.0, 0.47, 0.11) * 1.5 * exp(-dot(off, off) / 260.0) * (0.12 + pow(clamp(gW.y * 0.55 + gW.z * 0.2 + gW.x * 0.25 + 0.42, 0.0, 1.2), 2.0)) * smoothstep(2.0, 40.0, vFogWorld.y);
         float metal = smoothstep(2.0, 5.0, vColor.r / max(vColor.b, 0.01));
-        outgoingLight += metal * vec3(1.0, 0.50, 0.09) * vColor.r * (0.03 + 1.6 * pow(max(dot(gW, normalize(uSunDir + vec3(0.0, 0.9, 0.0))), 0.0), 3.0) + 1.6 * around * around);
+        // Gold keeps no blue of the storm. It mirrors: bright where a bevel looks to the lit horizon or the break in the cloud, deep elsewhere.
+        vec3 rW = reflect(normalize(vFogWorld - cameraPosition), gW);
+        outgoingLight = mix(outgoingLight, outgoingLight * vec3(0.55, 0.32, 0.10), metal);
+        outgoingLight += metal * vec3(1.0, 0.50, 0.09) * vColor.r * vColor.r * (0.10 + 0.22 * smoothstep(-1.0, 0.2, rW.y) + 1.6 * pow(max(dot(gW, normalize(uSunDir + vec3(0.0, 0.9, 0.0))), 0.0), 3.0) + 1.6 * around * around + 0.6 * exp(-14.0 * (rW.y - 0.12) * (rW.y - 0.12)) + 1.2 * pow(max(dot(rW, uKey), 0.0), 9.0));
         #include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => 'marble';
