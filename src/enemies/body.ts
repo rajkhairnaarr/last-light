@@ -80,7 +80,7 @@ function machineMaterial(bones: THREE.DataTexture): THREE.MeshStandardMaterial {
       .replace('#include <color_fragment>', `
         float plate = 1.0 - step(0.5, vKind), dark = step(1.5, vKind), light = step(2.5, vKind);
         float grain = texture2D(uGrain, vLocal.xy * 1.7 + vLocal.z).a, fine = texture2D(uGrain, vec2(vLocal.x + vLocal.z, vLocal.y * 0.35) * 6.0).b;
-        diffuseColor.rgb = mix(mix(vec3(0.115, 0.145, 0.18), vec3(0.25, 0.31, 0.37), plate), vec3(0.016, 0.02, 0.026), dark) * (0.5 + 0.9 * grain);
+        diffuseColor.rgb = mix(mix(vec3(0.055, 0.066, 0.080), vec3(0.150, 0.180, 0.215), plate), vec3(0.016, 0.02, 0.026), dark) * (0.5 + 0.9 * grain);
         // Grime runs down the plates.
         diffuseColor.rgb *= 1.0 - 0.45 * plate * smoothstep(0.55, 0.8, fine) * smoothstep(0.35, 0.7, grain);`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(0.42, 0.30, plate), 0.6, dark) + 0.25 * (grain - 0.5);')
@@ -91,10 +91,10 @@ function machineMaterial(bones: THREE.DataTexture): THREE.MeshStandardMaterial {
         float face = max(dot(normal, eye), 0.0), edge = 1.0 - face, skyward = bounce.y;
         vec3 mirror = mix(vec3(0.012, 0.022, 0.045), atmoHazeG(normalize(vec3(bounce.x, max(bounce.y, 0.0), bounce.z)), 1.0) * 1.25, smoothstep(-0.10, 0.06, skyward));
         mirror = mix(mirror, vec3(0.05, 0.10, 0.24), smoothstep(0.10, 0.5, skyward) * 0.85);
-        float gloss = mix(mix(0.5, 0.36, plate), 0.06, dark), shine = gloss + (1.0 - gloss) * edge * edge * edge * edge * (1.0 - 0.5 * dark);
-        outgoingLight = outgoingLight * (1.0 - 0.4 * gloss) + mirror * shine * (0.75 + 0.5 * grain);
+        float gloss = mix(mix(0.55, 0.46, plate), 0.06, dark), shine = gloss + (1.0 - gloss) * edge * edge * edge * edge * (1.0 - 0.5 * dark);
+        outgoingLight = outgoingLight * (1.0 - 0.4 * gloss) + mirror * shine * (0.7 + 0.9 * grain);
         // A little cold skylight on upper faces: they must stand off the dark deck on a small screen.
-        outgoingLight += diffuseColor.rgb * vec3(0.30, 0.46, 0.62) * (0.18 + 0.6 * max(nW.y, 0.0)) + vec3(0.12, 0.24, 0.36) * edge * edge * edge * plate;
+        outgoingLight += diffuseColor.rgb * vec3(0.30, 0.46, 0.62) * (0.18 + 0.6 * max(nW.y, 0.0)) + vec3(0.20, 0.38, 0.55) * edge * edge * edge * edge * (0.4 + 0.6 * plate);
         outgoingLight = mix(outgoingLight, vec3(1.5, 4.2, 5.6) * vState.z, light);
         #include <opaque_fragment>`);
   };

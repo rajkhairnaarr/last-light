@@ -21,6 +21,16 @@ const at = (r: Ring, a: number, grow: number, e: number): [number, number, numbe
   return [(r[3] ?? 0) + Math.sign(s) * Math.abs(s) ** p * (r[1] + grow), r[0], (r[4] ?? 0) - Math.sign(c) * Math.abs(c) ** p * (r[2] + grow)];
 };
 
+/** More rings on a smooth curve through the given ones. */
+function flow(rings: Ring[], per = 3): Ring[] {
+  const out: Ring[] = [], g = (i: number, c: number) => rings[Math.max(0, Math.min(rings.length - 1, i))][c] ?? 0;
+  for (let i = 0; i < rings.length - 1; i++) for (let k = 0; k < per; k++) {
+    const f = k / per, at = (c: number) => { const [p, q, r, s] = [g(i - 1, c), g(i, c), g(i + 1, c), g(i + 2, c)]; return q + 0.5 * f * (r - p + f * (2 * p - 5 * q + 4 * r - s + f * (3 * (q - r) + s - p))); };
+    out.push([g(i, 0) + (g(i + 1, 0) - g(i, 0)) * f, Math.max(0.002, at(1)), Math.max(0.002, at(2)), at(3), at(4)]);
+  }
+  return [...out, rings[rings.length - 1]];
+}
+
 /** A closed skin through the rings. */
 function loft(rings: Ring[], n = 10, e = 2.6): THREE.BufferGeometry {
   const p: number[] = [];
@@ -92,7 +102,7 @@ export function buildMachine(): THREE.InstancedBufferGeometry {
 
   // Shins: a full greave with a ridge, a calf of black cable, and a guard over the knee.
   add(shins, 2, loft([[0, 0.034, 0.036], [0.14, 0.04, 0.046, 0, 0.008], [0.32, 0.058, 0.07, 0, 0.016], [0.44, 0.046, 0.05], [0.48, 0.04, 0.042]], 10));
-  add(shins, 0, shell([[0.045, 0.05, 0.062, 0, -0.004], [0.14, 0.056, 0.072, 0, -0.006], [0.29, 0.076, 0.094, 0, -0.002], [0.38, 0.074, 0.09], [0.425, 0.056, 0.078, 0, -0.004]], -1.9, 1.9, 12, 0.014, 0.12, 2.1));
+  add(shins, 0, shell(flow([[0.045, 0.05, 0.062, 0, -0.004], [0.14, 0.056, 0.072, 0, -0.006], [0.29, 0.076, 0.094, 0, -0.002], [0.38, 0.074, 0.09], [0.425, 0.056, 0.078, 0, -0.004]], 2), -1.9, 1.9, 12, 0.014, 0.12, 2.1));
   add(shins, 1, shell([[0.1, 0.05, 0.068, 0, 0.006], [0.24, 0.07, 0.094, 0, 0.012], [0.36, 0.066, 0.084, 0, 0.01]], Math.PI - 0.85, Math.PI + 0.85, 6, 0.012, 0.18));
   add(shins, 1, slab([[-0.074, 0.08], [-0.094, 0.28], [-0.1, 0.4], [-0.116, 0.39], [-0.108, 0.27], [-0.088, 0.09]], 0.018, 0.005));
   add(shins, 0, shell([[0.4, 0.04, 0.07, 0, -0.012], [0.455, 0.062, 0.088, 0, -0.014], [0.51, 0.058, 0.084, 0, -0.012], [0.56, 0.03, 0.062, 0, -0.012]], -1.25, 1.25, 8, 0.016, 0.16, 2.1));
@@ -101,7 +111,7 @@ export function buildMachine(): THREE.InstancedBufferGeometry {
   add(thighs, 2, loft([[0, 0.044, 0.046], [0.12, 0.054, 0.06], [0.34, 0.08, 0.088], [0.48, 0.07, 0.074]], 10));
   add(thighs, 2, new THREE.CylinderGeometry(0.052, 0.052, 0.13, 14).toNonIndexed().rotateZ(Math.PI / 2));
   add(thighs, 1, new THREE.CylinderGeometry(0.032, 0.032, 0.15, 10).toNonIndexed().rotateZ(Math.PI / 2));
-  add(thighs, 0, shell([[0.075, 0.056, 0.072, 0, -0.008], [0.16, 0.076, 0.096, 0, -0.008], [0.3, 0.098, 0.118, 0, -0.006], [0.41, 0.096, 0.114, 0, -0.002], [0.475, 0.074, 0.094]], -1.7, 1.7, 14, 0.014, 0.1, 2.2));
+  add(thighs, 0, shell(flow([[0.075, 0.056, 0.072, 0, -0.008], [0.16, 0.076, 0.096, 0, -0.008], [0.3, 0.098, 0.118, 0, -0.006], [0.41, 0.096, 0.114, 0, -0.002], [0.475, 0.074, 0.094]], 2), -1.7, 1.7, 14, 0.014, 0.1, 2.2));
   add(thighs, 1, shell([[0.12, 0.062, 0.08, 0, 0.004], [0.28, 0.09, 0.106, 0, 0.004], [0.4, 0.086, 0.1]], Math.PI - 1.15, Math.PI + 1.15, 8, 0.012, 0.16));
   both((s) => shell([[0.2, 0.09, 0.09], [0.32, 0.114, 0.106], [0.44, 0.112, 0.1], [0.5, 0.08, 0.076]], s * 1.57 - 0.75, s * 1.57 + 0.75, 6, 0.014, 0.2), [BONE.thighL, BONE.thighR], 0);
 
@@ -123,7 +133,7 @@ export function buildMachine(): THREE.InstancedBufferGeometry {
   // Two vents on the back, swept like folded wings.
   both((s) => slab([[0.11, 0.26], [0.17, 0.3], [0.215, 0.56], [0.2, 0.68], [0.15, 0.54]], 0.05).rotateY(s * 0.2).rotateZ(-s * 0.16).translate(s * 0.055, 0, 0), T, 1);
   // Shoulders: high plates that sweep up and out.
-  both((s) => shell([[-0.12, 0.066, 0.086], [-0.03, 0.084, 0.112], [0.05, 0.082, 0.108], [0.1, 0.052, 0.074, 0.006], [0.125, 0.014, 0.022, 0.03]], 0.12, Math.PI - 0.12, 8, 0.014, 0.1).scale(s, 1, 1).rotateZ(-s * 0.2).translate(s * 0.228, 0.485, 0), T, 0);
+  both((s) => shell(flow([[-0.12, 0.066, 0.086], [-0.03, 0.084, 0.112], [0.05, 0.082, 0.108], [0.1, 0.052, 0.074, 0.006], [0.125, 0.014, 0.022, 0.03]], 2), 0.12, Math.PI - 0.12, 8, 0.014, 0.1).scale(s, 1, 1).rotateZ(-s * 0.2).translate(s * 0.228, 0.485, 0), T, 0);
   both((s) => shell([[0.06, 0.072, 0.1], [0.11, 0.05, 0.08], [0.135, 0.012, 0.03]], 0, TAU, 12, 0.012).rotateZ(-s * 0.2).translate(s * 0.232, 0.478, 0), T, 0);
   both((s) => new THREE.SphereGeometry(0.066, 10, 8).toNonIndexed().translate(s * 0.25, 0.47, 0), T, 2);
   // Neck.
@@ -142,7 +152,7 @@ export function buildMachine(): THREE.InstancedBufferGeometry {
   for (let i = 0; i < 4; i++) add(fores, 1, loft([[-0.03, 0.0085, 0.02], [0, 0.0095, 0.026], [0.022, 0.0075, 0.018]], 6).rotateX(0.5).translate(-0.0285 + i * 0.019, -0.055, -0.02));
 
   // Head: long, narrow, swept back. The slit is a gap between two plates.
-  const skull: Ring[] = [[-0.11, 0.03, 0.045, 0, -0.03], [-0.06, 0.05, 0.075, 0, -0.012], [0, 0.064, 0.09], [0.07, 0.068, 0.096, 0, 0.008], [0.13, 0.056, 0.088, 0, 0.026], [0.17, 0.032, 0.058, 0, 0.05], [0.185, 0.008, 0.02, 0, 0.07]];
+  const skull = flow([[-0.11, 0.03, 0.045, 0, -0.03], [-0.06, 0.05, 0.075, 0, -0.012], [0, 0.064, 0.09], [0.07, 0.068, 0.096, 0, 0.008], [0.13, 0.056, 0.088, 0, 0.026], [0.17, 0.032, 0.058, 0, 0.05], [0.185, 0.008, 0.02, 0, 0.07]], 2);
   add(BONE.head, 2, loft(skull, 20, 2.2));
   const mask = (y0: number, y1: number, grow: number): Ring[] => {
     const v = new Set([y0, y1]); for (const r of skull) if (r[0] > y0 && r[0] < y1) v.add(r[0]);
@@ -152,7 +162,6 @@ export function buildMachine(): THREE.InstancedBufferGeometry {
   add(BONE.head, 0, shell(mask(-0.125, -0.006, 0.013).map((r) => [Math.max(r[0], -0.108), r[1], r[2], r[3], r[4]] as Ring), -1.5, 1.5, 18, 0.013, 0.06, 2.2));
   add(BONE.head, 1, shell(mask(-0.05, 0.15, 0.012), Math.PI - 1.0, Math.PI + 1.0, 8, 0.012, 0.12, 2.3));
   for (const s of [-1, 1]) add(BONE.head, 1, new THREE.CylinderGeometry(0.03, 0.034, 0.02, 10).toNonIndexed().rotateZ(Math.PI / 2).translate(s * 0.074, -0.012, 0.02));
-  for (const x of [-1, 0, 1]) add(BONE.head, x ? 1 : 0, slab([[-0.02, 0.168], [0.06, 0.196], [0.15, 0.17], [0.215, 0.1], [0.14, 0.125], [0.06, 0.15]], x ? 0.007 : 0.012, 0.003).rotateZ(-x * 0.42).translate(x * 0.012, x ? 0.012 : 0, 0));
   add(BONE.head, 3, shell(mask(-0.004, 0.022, 0.004), -1.02, 1.02, 10, 0.004, 0, 2.3));
 
   // Lights: the heart, and two lines down the back.
