@@ -44,7 +44,7 @@ export function createWonder(): { group: THREE.Group; update(ctx: GameContext, d
 
   // Wind trails: a box of thin streaks that travels with the player and stretches with speed.
   const wind = { uVel: { value: new THREE.Vector3() }, uFast: { value: 0 } };
-  group.add(mesh('wind', cards(STREAKS, (i, a) => a.set([rnd(), rnd(), rnd(), 0.5 + rnd() * 0.5], i * 4)), 13, true, wind, /* glsl */ `
+  const windMesh = mesh('wind', cards(STREAKS, (i, a) => a.set([rnd(), rnd(), rnd(), 0.5 + rnd() * 0.5], i * 4)), 13, true, wind, /* glsl */ `
     attribute vec4 a; uniform vec3 uVel; uniform float uFast; varying vec2 vP; varying float vA;
     void main() {
       vec3 box = vec3(30.0, 18.0, 30.0), c = mod(a.xyz * box - cameraPosition, box) - box * 0.5, dir = normalize(uVel + vec3(0.0001));
@@ -55,7 +55,8 @@ export function createWonder(): { group: THREE.Group; update(ctx: GameContext, d
       gl_Position = vA < 0.01 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * viewMatrix * vec4(w, 1.0);
     }`, /* glsl */ `
     varying vec2 vP; varying float vA;
-    void main() { gl_FragColor = vec4(vec3(1.0, 0.88, 0.7) * vA * 0.34 * (1.0 - vP.x * vP.x), 1.0); }`));
+    void main() { gl_FragColor = vec4(vec3(1.0, 0.88, 0.7) * vA * 0.34 * (1.0 - vP.x * vP.x), 1.0); }`);
+  group.add(windMesh);
 
   // Spray thrown up on both sides when skimming the sea.
   const spray = cards(DROPS, (i, _a, b) => b.set([rnd(), rnd(), rnd(), rnd()], i * 4));
@@ -79,7 +80,7 @@ export function createWonder(): { group: THREE.Group; update(ctx: GameContext, d
   const flare = { uSunDir: atmoUniforms.uSunDir, uSee: { value: 0 } };
   // Along the line from the sun through the middle of the screen: place, size, strength, warmth.
   const sparks = [[0, 0.95, 0.3, 1], [0.55, 0.05, 0.1, 0.3], [0.8, 0.028, 0.14, 0.9], [1.3, 0.1, 0.05, 0.1], [1.62, 0.045, 0.1, 0.6], [1.95, 0.17, 0.045, 0.4]];
-  group.add(mesh('sun-glow', cards(SPARKS, (i, a) => a.set(sparks[i], i * 4)), 20, true, flare, /* glsl */ `
+  const glowMesh = mesh('sun-glow', cards(SPARKS, (i, a) => a.set(sparks[i], i * 4)), 20, true, flare, /* glsl */ `
     attribute vec4 a; uniform vec3 uSunDir; uniform float uSee; varying vec2 vP; varying vec3 vC; varying float vGlow;
     void main() {
       vec4 s = projectionMatrix * vec4(mat3(viewMatrix) * uSunDir, 1.0);
@@ -95,8 +96,9 @@ export function createWonder(): { group: THREE.Group; update(ctx: GameContext, d
       float r = length(vP); if (r > 1.0) discard;
       float soft = pow(1.0 - r, 2.4), ring = smoothstep(1.0, 0.86, r) * (0.55 + 0.45 * smoothstep(0.4, 0.95, r));
       gl_FragColor = vec4(vC * mix(ring, soft, vGlow), 1.0);
-    }`));
-  ((group.children[group.children.length - 1] as THREE.Mesh).material as THREE.Material).depthTest = false;
+    }`);
+  group.add(glowMesh);
+  (glowMesh.material as THREE.Material).depthTest = false;
 
   const far = new THREE.Vector3(), hit = { point: new THREE.Vector3(), normal: new THREE.Vector3(), distance: 0, surface: 'rock' } as never;
   let look = 0, see = 0, next = 0, due = 0;
@@ -116,6 +118,9 @@ export function createWonder(): { group: THREE.Group; update(ctx: GameContext, d
         see = ctx.collision.raycast(camera.position, far.copy(atmoUniforms.uSunDir.value).normalize(), 240, hit) || giantHides(camera.position, atmoUniforms.uSunDir.value) ? 0 : 1;
       }
       flare.uSee.value += (see - flare.uSee.value) * Math.min(1, 7 * dt);
+      // Below these the shaders fold every corner away: skip the draws too.
+      windMesh.visible = wind.uFast.value >= 0.01;
+      glowMesh.visible = flare.uSee.value >= 0.01;
 
       const skim = speed > 5 && player.position.y < 3 ? 1 : 0;
       let alive = false;
