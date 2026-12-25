@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Hero, HeroPose } from '../render/hero';
+import type { LoneSword } from '../weapons/view/loneSword';
 import type { Engine } from './Engine';
 import type { GameContext, HeroViewId } from './types';
 
@@ -10,8 +10,8 @@ export interface TestApi {
   engine: Engine;
   /** Freezes the simulation and frames a hero view. False if the id is unknown. */
   setView(id: HeroViewId | string): boolean;
-  /** The figure of the player, for the films: loaded only when asked for. */
-  hero(): Promise<{ hero: Hero; POSES: Record<string, HeroPose> }>;
+  /** The burning sword seen from outside, for the films: loaded only when asked for. */
+  loneSword(): Promise<LoneSword>;
   /** Counters for the last rendered frame, all passes. */
   stats(): { calls: number; triangles: number; textures: number; geometries: number; programs: number };
 }
@@ -40,10 +40,10 @@ export function installTestApi(ctx: GameContext, engine: Engine): TestApi {
       ctx.level.update?.(ctx.time, 0);
       return true;
     },
-    async hero() {
-      const { createHero, POSES } = await import('../render/hero'), hero = createHero();
-      ctx.scene.add(hero.group, hero.world);
-      return { hero, POSES };
+    async loneSword() {
+      const lone = (await import('../weapons/view/loneSword')).createLoneSword();
+      ctx.scene.add(lone.group);
+      return lone;
     },
     stats() {
       const i = ctx.renderer.info;
