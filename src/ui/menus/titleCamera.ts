@@ -7,7 +7,7 @@ import type { GameContext } from '../../core/types';
  */
 export const TITLE_SHOTS: readonly { position: [number, number, number]; target: [number, number, number] }[] = [
   // The fallen god, right of the title, the burning city behind it.
-  { position: [-58, 44, -96], target: [-246, 100, -96] },
+  { position: [-58, 44, -96], target: [-246, 100, -84] },
   // Extraction boat at about 65% of the width, clear of the title.
   { position: [17.2, 2.4, -47.6], target: [9.2, 3.4, -56.6] },
   // Onto the foredeck.
