@@ -21,7 +21,7 @@ function sleeve(a: THREE.Vector3, b: THREE.Vector3, k0: number, k1: number, wide
 }
 const bytes = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer;
 
-export function buildHilt(): THREE.BufferGeometry {
+export function buildHilt(hand = true): THREE.BufferGeometry {
   const g = assembly();
   // Grip bound in dark red, gold wire over it, a ring for a pommel with a coal in it.
   g.limb([0, -0.075, 0], [0, 0.062, 0], 0.0135, 0.0155, WRAP, 0, 12);
@@ -41,6 +41,7 @@ export function buildHilt(): THREE.BufferGeometry {
   g.ring(0.026, 0.0052, 0, 0.088, 0.004, PALE);
   g.limb([0, 0.088, -0.013], [0, 0.088, 0.013], 0.017, 0.017, { color: 0xffd890, kind: 1 }, 2.2, 14);
   for (let i = 0; i < 12; i++) { const a = (i * Math.PI) / 6, c = Math.cos(a), s = Math.sin(a), r = i % 2 ? 0.04 : 0.049; g.limb([c * 0.028, 0.088 + s * 0.028, 0.006], [c * r, 0.088 + s * r, 0.006], 0.0036, 0.0008, GOLD, 0.2, 5); }
+  if (!hand) return g.merge();
   // A real hand closed round the grip, in a worn glove. The arm is a part of its own: buildArm.
   const at = Float32Array.from(new Int16Array(bytes(GRIP.at)), (v) => v * GRIP.unit), fist = new THREE.BufferGeometry();
   fist.setAttribute('position', new THREE.BufferAttribute(at, 3));
@@ -87,7 +88,7 @@ export function buildBlade(): THREE.BufferGeometry {
 export interface FireUniforms { [k: string]: THREE.IUniform; uTime: THREE.IUniform<number>; uHeat: THREE.IUniform<number>; uDrag: THREE.IUniform<THREE.Vector3>; uNoise: THREE.IUniform<THREE.Texture> }
 export const fireUniforms = (): FireUniforms => ({ uTime: { value: 0 }, uHeat: { value: 1 }, uDrag: { value: new THREE.Vector3() }, uNoise: { value: rockRelief() } });
 /** Nearest sliver of depth, as for the guns: never inside a wall. */
-const NEAR = 'gl_Position.z = (gl_Position.z + gl_Position.w) * 0.02 - gl_Position.w;';
+export const NEAR = 'gl_Position.z = (gl_Position.z + gl_Position.w) * 0.02 - gl_Position.w;';
 
 export const bladeMaterial = (u: FireUniforms): THREE.ShaderMaterial => new THREE.ShaderMaterial({
   fog: false, side: THREE.DoubleSide, uniforms: u,

@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { bindAtmosphere } from '../render/atmosphere';
+import { rockRelief } from '../render/relief';
+import { BONE, BONES, SPAN, buildMachine } from './machine';
 
 /**
- * The machine: a tall steel frame on backward-bent legs, pale cold plates over black joints, a wasp waist, and one
+ * The machine: a tall steel frame on heavy armoured legs, pale cold plates over black joints, a thin waist, and one
  * lit slit where a face would be. Warm light means people, cold light means these. BodyPose in, BodyPoints out:
  * the rest of the enemy code only knows those two.
  */
@@ -53,49 +53,52 @@ export const createBodyPoints = (): BodyPoints => ({
   neck: new THREE.Vector3(), head: new THREE.Vector3(), muzzle: new THREE.Vector3(),
 });
 
-const SEG = 0, CHUNK = 1, ORB = 2, GUN = 3, MARK = 4, SHADOW = 5, HALO = 6;
-/** Instances of each part per body. Every body writes all of them, in the same order: the tones depend on it. */
-const PER_BODY = [12, 18, 6, 1, 5, 1, 1];
+/** Texels per body: three rows of a matrix for each bone, then fade, armour, light, and how much the lights grow. */
+const ROW = BONES * 3 + 1;
 /** Seconds the fall takes. */
 export const FALL_TIME = 0.7;
 
-function chamferBox(c: number): THREE.BufferGeometry {
-  const pts: THREE.Vector3[] = [], a = 0.5, b = 0.5 - c;
-  for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) {
-    pts.push(new THREE.Vector3(x * a, y * b, z * b), new THREE.Vector3(x * b, y * a, z * b), new THREE.Vector3(x * b, y * b, z * a));
-  }
-  return new ConvexGeometry(pts);
-}
-
-/** Their weapon, along -z, grip at the origin: two rails and a slab, nothing made for a hand. */
-function rifle(): THREE.BufferGeometry {
-  const box = (w: number, h: number, d: number, y: number, z: number, rx = 0) =>
-    new THREE.BoxGeometry(w, h, d).rotateX(rx).translate(0, y, z).toNonIndexed();
-  return mergeGeometries([
-    box(0.07, 0.13, 0.42, 0.045, -0.04), box(0.05, 0.07, 0.16, 0.05, 0.22), box(0.035, 0.12, 0.05, -0.06, 0.0, -0.2),
-    box(0.03, 0.035, 0.5, 0.095, -0.4), box(0.03, 0.035, 0.44, 0.015, -0.37), box(0.022, 0.05, 0.05, 0.055, -0.5), box(0.09, 0.05, 0.12, 0.05, -0.16),
-  ])!;
-}
-
-/** Built-in material plus a per-instance dithered fade and, for the plates, a cool edge light. */
-function fadeMaterial<T extends THREE.Material>(m: T, rim: boolean): T {
+/** Plates, steel, rubber and light in one material, posed from a texture, with a dithered fade. */
+function machineMaterial(bones: THREE.DataTexture): THREE.MeshStandardMaterial {
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4, metalness: 0 });
   m.onBeforeCompile = (shader) => {
     bindAtmosphere(shader);
-    shader.vertexShader = 'attribute float aFade;\nvarying float vFade;\n' +
-      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vFade = aFade;');
-    shader.fragmentShader = 'varying float vFade;\n' + shader.fragmentShader.replace('void main() {', `void main() {
-      if ( vFade < 0.999 && fract( sin( dot( gl_FragCoord.xy, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ) > vFade ) discard;`);
-    if (rim) {
-      shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
-        float edge = 1.0 - clamp( abs( dot( normal, normalize( vViewPosition ) ) ), 0.0, 1.0 );
-        // Cold skylight on the wet upper faces, and a hard cold edge: they stand off the dark deck and the rock.
-        vec3 upW = inverseTransformDirection( normal, viewMatrix );
-        outgoingLight += diffuseColor.rgb * vec3( 0.30, 0.46, 0.58 ) * ( 0.35 + 0.65 * max( upW.y, 0.0 ) );
-        outgoingLight += vec3( 0.26, 0.46, 0.60 ) * edge * edge * edge;
+    shader.uniforms.uBones = { value: bones };
+    shader.uniforms.uGrain = { value: rockRelief() };
+    shader.vertexShader = `attribute vec3 aPart, aOut; uniform highp sampler2D uBones; varying vec4 vState; varying vec3 vLocal; varying float vKind;
+      mat4 bone() { int x = int(aPart.x + 0.5) * 3; vec4 a = texelFetch(uBones, ivec2(x, gl_InstanceID), 0), b = texelFetch(uBones, ivec2(x + 1, gl_InstanceID), 0), c = texelFetch(uBones, ivec2(x + 2, gl_InstanceID), 0);
+        return mat4(a.x, b.x, c.x, 0.0, a.y, b.y, c.y, 0.0, a.z, b.z, c.z, 0.0, a.w, b.w, c.w, 1.0); }
+      ` + shader.vertexShader
+      .replace('#include <beginnormal_vertex>', 'mat4 at = bone(); vec3 objectNormal = normalize(mat3(at) * normal);')
+      .replace('#include <begin_vertex>', `vState = texelFetch(uBones, ivec2(${ROW - 1}, gl_InstanceID), 0);
+        vLocal = position + aPart.x * 0.37; vKind = aPart.y;
+        vec3 transformed = (at * vec4(position + aOut * (vState.w - 1.0) * vec3(0.25, 1.0, 0.0), 1.0)).xyz;
+        if (aPart.z > 0.5 && vState.y < 0.5) transformed = vec3(at[3]);`);
+    shader.fragmentShader = 'varying vec4 vState; varying vec3 vLocal; varying float vKind; uniform sampler2D uGrain;\n' + shader.fragmentShader
+      .replace('void main() {', `void main() {
+        if (vState.x < 0.999 && fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) > vState.x) discard;`)
+      .replace('#include <color_fragment>', `
+        float plate = 1.0 - step(0.5, vKind), dark = step(1.5, vKind), light = step(2.5, vKind);
+        float grain = texture2D(uGrain, vLocal.xy * 1.7 + vLocal.z).a, fine = texture2D(uGrain, vec2(vLocal.x + vLocal.z, vLocal.y * 0.35) * 6.0).b;
+        diffuseColor.rgb = mix(mix(vec3(0.115, 0.145, 0.18), vec3(0.25, 0.31, 0.37), plate), vec3(0.016, 0.02, 0.026), dark) * (0.5 + 0.9 * grain);
+        // Grime runs down the plates.
+        diffuseColor.rgb *= 1.0 - 0.45 * plate * smoothstep(0.55, 0.8, fine) * smoothstep(0.35, 0.7, grain);`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(0.42, 0.30, plate), 0.6, dark) + 0.25 * (grain - 0.5);')
+      .replace('#include <opaque_fragment>', `
+        // Wet metal mirrors the storm: a pale band of haze at the horizon, night above, the sea below, gold where the sun is.
+        vec3 eye = normalize(vViewPosition), nW = inverseTransformDirection(normal, viewMatrix), vW = inverseTransformDirection(eye, viewMatrix);
+        vec3 bounce = normalize(reflect(-vW, nW) + vec3(0.0, (fine - 0.5) * 0.16, 0.0));
+        float face = max(dot(normal, eye), 0.0), edge = 1.0 - face, skyward = bounce.y;
+        vec3 mirror = mix(vec3(0.012, 0.022, 0.045), atmoHazeG(normalize(vec3(bounce.x, max(bounce.y, 0.0), bounce.z)), 1.0) * 1.25, smoothstep(-0.10, 0.06, skyward));
+        mirror = mix(mirror, vec3(0.05, 0.10, 0.24), smoothstep(0.10, 0.5, skyward) * 0.85);
+        float gloss = mix(mix(0.5, 0.36, plate), 0.06, dark), shine = gloss + (1.0 - gloss) * edge * edge * edge * edge * (1.0 - 0.5 * dark);
+        outgoingLight = outgoingLight * (1.0 - 0.4 * gloss) + mirror * shine * (0.75 + 0.5 * grain);
+        // A little cold skylight on upper faces: they must stand off the dark deck on a small screen.
+        outgoingLight += diffuseColor.rgb * vec3(0.30, 0.46, 0.62) * (0.18 + 0.6 * max(nW.y, 0.0)) + vec3(0.12, 0.24, 0.36) * edge * edge * edge * plate;
+        outgoingLight = mix(outgoingLight, vec3(1.5, 4.2, 5.6) * vState.z, light);
         #include <opaque_fragment>`);
-    }
   };
-  m.customProgramCacheKey = () => `enemy-fade-${rim}`;
+  m.customProgramCacheKey = () => 'machine';
   return m;
 }
 
@@ -121,7 +124,7 @@ function haloMaterial(): THREE.ShaderMaterial {
         vec4 v = viewMatrix * vec4( instanceMatrix[3].xyz, 1.0 );
         float d = -v.z;
         vK = instanceMatrix[0][0];
-        float size = max( 0.42, d * 0.030 );
+        float size = max( 0.30, d * 0.030 );
         v.xyz *= 1.0 - min( 0.22 / max( d, 0.3 ), 0.3 );
         v.xy += position.xy * size;
         gl_Position = vK < 0.02 ? vec4( 2.0 ) : projectionMatrix * v;
@@ -136,12 +139,17 @@ function haloMaterial(): THREE.ShaderMaterial {
 
 const UP = new THREE.Vector3(0, 1, 0);
 
-/** All bodies share seven instanced meshes. Call begin(), pose() for each, end(). No allocation after construction. */
+/** All bodies are one draw, with a contact shadow and a glow each. Call begin(), pose() for each, end(). No allocation after construction. */
 export class Bodies {
   readonly group = new THREE.Group();
-  private readonly meshes: THREE.InstancedMesh[];
-  private readonly fades: THREE.InstancedBufferAttribute[] = [];
-  private readonly used = [0, 0, 0, 0, 0, 0, 0];
+  private readonly bones: THREE.DataTexture;
+  private readonly data: Float32Array;
+  private readonly body: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.MeshStandardMaterial>;
+  private readonly shadows: THREE.InstancedMesh;
+  private readonly halos: THREE.InstancedMesh;
+  private readonly shadowTex = shadowTexture();
+  private used = 0;
+  private falling = false;
   private readonly m = new THREE.Matrix4();
   private readonly death = new THREE.Matrix4();
   private readonly t1 = new THREE.Matrix4();
@@ -156,102 +164,63 @@ export class Bodies {
   private readonly c = new THREE.Vector3();
   private readonly d = new THREE.Vector3();
   private readonly e = new THREE.Vector3();
+  private readonly x = new THREE.Vector3();
+  private readonly y = new THREE.Vector3();
+  private readonly z = new THREE.Vector3();
   private readonly pole = new THREE.Vector3();
   private readonly gun = new THREE.Vector3();
   private readonly gunDir = new THREE.Vector3();
-  private readonly scale = new THREE.Vector3();
   private readonly pos = new THREE.Vector3();
-  private readonly shadowTex = shadowTexture();
-  private fade = 1;
-  private falling = false;
 
   constructor(capacity: number) {
     this.group.name = 'enemies';
-    const cloth = fadeMaterial(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.34, metalness: 0.3 }), true);
-    const mark = fadeMaterial(new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 4.2, 5.6) }), false);
-    const shadow = new THREE.MeshBasicMaterial({ map: this.shadowTex, transparent: true, opacity: 0.8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
-    const geos = [
-      new THREE.CylinderGeometry(0.7, 1, 1, 6).translate(0, 0.5, 0),
-      chamferBox(0.16),
-      new THREE.SphereGeometry(1, 10, 7),
-      rifle(),
-      new THREE.BoxGeometry(1, 1, 1),
-      new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
-      new THREE.PlaneGeometry(1, 1),
-    ];
-    const halo = haloMaterial();
-    this.meshes = geos.map((g, i) => {
-      const count = PER_BODY[i] * capacity;
-      if (i < SHADOW) {
-        const fade = new THREE.InstancedBufferAttribute(new Float32Array(count).fill(1), 1);
-        fade.setUsage(THREE.DynamicDrawUsage);
-        g.setAttribute('aFade', fade);
-        this.fades[i] = fade;
-      }
-      const mesh = new THREE.InstancedMesh(g, i === MARK ? mark : i === SHADOW ? shadow : i === HALO ? halo : cloth, count);
-      mesh.name = `enemy-${['limbs', 'plates', 'joints', 'rifles', 'marks', 'shadows', 'glows'][i]}`;
-      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      mesh.frustumCulled = false;
-      // The level's shadow map is static: a moving caster would leave its shadow behind. Contact discs instead.
-      mesh.castShadow = false;
-      mesh.receiveShadow = i < MARK;
-      if (i === HALO) mesh.renderOrder = 12;
-      mesh.count = 0;
-      this.group.add(mesh);
-      return mesh;
-    });
-    // Tones per part, repeating body by body, so compaction keeps them in place.
-    const plate = new THREE.Color(0.40, 0.47, 0.52), steel = new THREE.Color(0.15, 0.185, 0.21), black = new THREE.Color(0.022, 0.028, 0.034);
-    const tones = [
-      [plate, steel, black, plate, steel, black, black, black, plate, black, plate, black], // per leg thigh, shin, ram; waist; per arm upper, fore; neck
-      [black, black, plate, steel, black, steel, plate, black, plate, black, plate, plate, black, plate, plate, plate, steel, steel], // feet, chest, belly, pelvis, pack, collar, per arm hand and shoulder, head, jaw, armour, vents
-      [black, black, black, black, black, black], // hips and knees, shoulders
-      [black],
-    ];
-    tones.forEach((list, i) => {
-      for (let k = 0; k < PER_BODY[i] * capacity; k++) this.meshes[i].setColorAt(k, list[k % PER_BODY[i]]);
-    });
+    this.data = new Float32Array(ROW * capacity * 4);
+    this.bones = new THREE.DataTexture(this.data, ROW, capacity, THREE.RGBAFormat, THREE.FloatType);
+    this.body = new THREE.Mesh(buildMachine(), machineMaterial(this.bones));
+    this.body.name = 'enemy-bodies';
+    this.body.userData.bones = this.bones;
+    // The level's shadow map is static: a moving caster would leave its shadow behind. Contact discs instead.
+    this.body.receiveShadow = true;
+    const flat = new THREE.MeshBasicMaterial({ map: this.shadowTex, transparent: true, opacity: 0.8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+    this.shadows = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), flat, capacity);
+    this.halos = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), haloMaterial(), capacity);
+    this.shadows.name = 'enemy-shadows';
+    this.halos.name = 'enemy-glows';
+    this.halos.renderOrder = 12;
+    for (const mesh of [this.shadows, this.halos]) mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    for (const mesh of [this.body, this.shadows, this.halos]) { mesh.frustumCulled = false; this.group.add(mesh); }
+    this.end();
   }
 
-  begin(): void { this.used.fill(0); }
+  begin(): void { this.used = 0; }
 
   end(): void {
-    for (let i = 0; i < this.meshes.length; i++) {
-      const mesh = this.meshes[i];
-      mesh.count = this.used[i];
-      mesh.visible = this.used[i] > 0;
-      mesh.instanceMatrix.needsUpdate = true;
-      if (i < SHADOW) this.fades[i].needsUpdate = true;
-    }
+    this.body.geometry.instanceCount = this.shadows.count = this.halos.count = this.used;
+    this.body.visible = this.shadows.visible = this.halos.visible = this.used > 0;
+    if (!this.used) return;
+    this.bones.needsUpdate = this.shadows.instanceMatrix.needsUpdate = this.halos.instanceMatrix.needsUpdate = true;
   }
 
-  private put(part: number): void {
-    const i = this.used[part]++;
-    if (this.falling && part !== SHADOW) this.m.premultiply(this.death);
-    this.meshes[part].setMatrixAt(i, this.m);
-    if (part < SHADOW) this.fades[part].array[i] = this.fade;
+  /** Writes `m` as the place of one bone. */
+  private put(bone: number): void {
+    if (this.falling) this.m.premultiply(this.death);
+    const e = this.m.elements, o = (this.used * ROW + bone * 3) * 4;
+    for (let k = 0; k < 3; k++) for (let c = 0; c < 4; c++) this.data[o + k * 4 + c] = e[c * 4 + k];
   }
 
-  /** A limb from a to b. */
-  private seg(a: THREE.Vector3, b: THREE.Vector3, radius: number): void {
-    this.d.subVectors(b, a);
-    const len = this.d.length() || 1e-4;
-    this.q.setFromUnitVectors(UP, this.d.divideScalar(len));
-    this.m.compose(a, this.q, this.scale.set(radius, len, radius));
-    this.put(SEG);
-  }
-
-  /** A block centred at p, in the torso frame (side, spine, back). */
-  private block(part: number, p: THREE.Vector3, sx: number, sy: number, sz: number): void {
-    this.m.makeBasis(this.side, this.spine, this.back).scale(this.scale.set(sx, sy, sz)).setPosition(p);
-    this.put(part);
-  }
-
-  /** A narrow hoof of black steel. */
-  private boot(sole: THREE.Vector3): void {
-    this.pos.copy(sole).addScaledVector(this.f, 0.06).y += 0.04;
-    this.m.makeBasis(this.r, UP, this.c.copy(this.f).negate()).scale(this.scale.set(0.12, 0.08, 0.3)).setPosition(this.pos);
-    this.put(CHUNK);
+  /** A limb: origin at `low`, y toward `high`, stretched from its drawn length, `out` where its x or z side should face. */
+  private limb(bone: number, low: THREE.Vector3, high: THREE.Vector3, span: number, out: THREE.Vector3, isZ: boolean, wide: number): void {
+    const { x, y, z } = this;
+    y.subVectors(high, low);
+    const len = y.length() || 1e-4;
+    y.divideScalar(len);
+    if (isZ) {
+      z.copy(out).addScaledVector(y, -out.dot(y));
+      if (z.lengthSq() < 1e-6) z.set(y.y, -y.x, 0.01);
+      x.crossVectors(y, z.normalize());
+    } else { x.copy(out).addScaledVector(y, -out.dot(y)).normalize(); z.crossVectors(x, y); }
+    this.m.makeBasis(x.multiplyScalar(wide), y.multiplyScalar(len / span), z.multiplyScalar(wide)).setPosition(low);
+    this.put(bone);
   }
 
   /** Two-bone limb: writes the joint between `from` and `to` into `out`. */
@@ -266,18 +235,13 @@ export class Bodies {
     return out.multiplyScalar(off).addScaledVector(dir, along).add(from);
   }
 
-  /** A lit slit, grown with distance so it survives a phone screen. */
-  private mark(p: THREE.Vector3, sx: number, sy: number, sz: number, grow: number): void {
-    this.block(MARK, p, sx * grow, sy * grow, sz * Math.min(grow, 1.25));
-  }
-
   /**
    * Works out the pose, writes the part matrices and fills `out` with the points that follow it.
    * `range` is the distance to the camera.
    */
   pose(p: BodyPose, out: BodyPoints, range = 0): void {
     const grow = THREE.MathUtils.clamp(range / 12, 1, 2.1), heavy = p.heavy, wide = 1 + 0.16 * heavy;
-    const { f, r, spine, back, side, a, b, c, e, pole, gun, gunDir } = this;
+    const { f, r, spine, back, side, a, b, c, d, e, x, pole, gun, gunDir } = this;
     const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
     f.set(-sin, 0, -cos);
     r.set(cos, 0, -sin);
@@ -298,7 +262,6 @@ export class Bodies {
     const neck = out.neck.copy(hips).addScaledVector(spine, 0.55);
     const head = out.head.copy(neck).addScaledVector(spine, 0.14).addScaledVector(UP, 0.07).addScaledVector(f, p.aim * 0.04);
 
-    this.fade = p.fade;
     this.falling = p.dead >= 0;
     if (this.falling) {
       const k = Math.min(1, p.dead / FALL_TIME);
@@ -310,39 +273,24 @@ export class Bodies {
         .multiply(this.t1.makeTranslation(-p.position.x, -p.position.y, -p.position.z));
     }
 
-    // Legs, bent backward like a wading bird's.
-    pole.copy(f).negate();
+    // Legs, knees forward and a little out.
     out.knees.set(0, 0, 0);
     for (let i = 0; i < 2; i++) {
       const s = i === 0 ? -1 : 1;
-      this.boot(p.feet[i]);
-      a.copy(hips).addScaledVector(r, s * 0.13 * wide).y -= 0.02;
+      this.m.makeBasis(r, UP, c.copy(f).negate()).setPosition(p.feet[i]);
+      this.put(BONE.footL + i);
+      a.copy(hips).addScaledVector(r, s * 0.125 * wide).y -= 0.02;
       b.copy(p.feet[i]).y += 0.07;
-      this.joint(a, b, 0.5, 0.56, pole, c);
-      this.seg(a, c, 0.092 * wide);
-      this.seg(c, b, 0.066 * wide);
-      // The ram behind the shin.
-      e.copy(a).lerp(c, 0.45).addScaledVector(f, 0.07);
-      this.seg(b, e, 0.02);
-      this.block(ORB, a, 0.075, 0.075, 0.075);
-      this.block(ORB, c, 0.062, 0.062, 0.062);
+      pole.copy(f).addScaledVector(r, s * 0.28);
+      this.joint(a, b, SPAN.thigh, SPAN.shin, pole, c);
+      this.limb(BONE.shinL + i, b, c, SPAN.shin, r, false, wide);
+      this.limb(BONE.thighL + i, c, a, SPAN.thigh, r, false, wide);
       out.knees.addScaledVector(c, 0.5);
     }
 
-    // A thin waist under a high, wide chest.
-    a.copy(hips).addScaledVector(spine, 0.02);
-    b.copy(hips).addScaledVector(spine, 0.26);
-    this.seg(a, b, 0.075 * wide);
-    a.copy(chest).addScaledVector(spine, 0.055).addScaledVector(back, 0.005);
-    this.block(CHUNK, a, 0.44 * wide, 0.27, 0.25 * wide);
-    a.copy(chest).addScaledVector(spine, -0.12).addScaledVector(back, 0.01);
-    this.block(CHUNK, a, 0.27 * wide, 0.15, 0.19);
-    a.copy(hips).addScaledVector(spine, 0.0);
-    this.block(CHUNK, a, 0.25 * wide, 0.13, 0.18);
-    a.copy(chest).addScaledVector(back, 0.185 * wide).addScaledVector(spine, 0.05);
-    this.block(CHUNK, a, 0.2, 0.36, 0.14);
-    a.copy(neck).addScaledVector(spine, -0.02).addScaledVector(back, 0.05);
-    this.block(CHUNK, a, 0.5 * wide, 0.06, 0.17);
+    // Hips, waist and chest are one piece.
+    this.m.makeBasis(this.x.copy(side).multiplyScalar(wide), spine, this.z.copy(back).multiplyScalar(wide)).setPosition(hips);
+    this.put(BONE.torso);
 
     // Rifle: low across the body, or shouldered along the line of aim.
     const pitch = p.aimPitch + p.recoil * 0.12;
@@ -359,9 +307,9 @@ export class Bodies {
     gunDir.lerp(b, p.aim).normalize();
     gun.addScaledVector(gunDir, -p.recoil * 0.05);
     if (limp > 0) gun.addScaledVector(r, limp * 0.2).y -= limp * 0.3;
-    this.q.setFromUnitVectors(a.set(0, 0, -1), gunDir);
-    this.m.compose(gun, this.q, this.scale.set(1, 1, 1));
-    this.put(GUN);
+    x.crossVectors(gunDir, UP).normalize();
+    this.m.makeBasis(x, d.crossVectors(x, gunDir), e.copy(gunDir).negate()).setPosition(gun);
+    this.put(BONE.gun);
     out.muzzle.copy(gun).addScaledVector(gunDir, 0.68).y += 0.055;
 
     // Arms to the rifle.
@@ -374,60 +322,23 @@ export class Bodies {
       b.y += i === 0 ? 0.02 : -0.02;
       if (limp > 0) b.lerp(e.copy(a).addScaledVector(r, s * 0.35).addScaledVector(UP, -0.35), limp);
       pole.copy(r).multiplyScalar(s * 0.8).addScaledVector(UP, -1);
-      this.joint(a, b, 0.32, 0.33, pole, c);
-      this.seg(a, c, 0.045);
-      this.seg(b, c, 0.062 * wide);
-      this.block(CHUNK, b, 0.075, 0.075, 0.1);
-      this.block(ORB, a, 0.07, 0.07, 0.07);
-      // Square shoulder plates, set high.
-      this.pos.copy(a).addScaledVector(spine, 0.045).addScaledVector(side, s * 0.035);
-      this.block(CHUNK, this.pos, 0.15 * wide, 0.17 + 0.05 * heavy, 0.2 * wide);
+      this.joint(a, b, SPAN.arm, SPAN.fore, pole, c);
+      e.copy(c).multiplyScalar(2).sub(a).sub(b);
+      this.limb(BONE.armL + i, c, a, SPAN.arm, d.copy(side).multiplyScalar(s).addScaledVector(back, -0.3), true, wide);
+      this.limb(BONE.foreL + i, b, c, SPAN.fore, e, true, 1);
     }
 
-    // Neck and head: a tall narrow slab with a slit. It turns up or down with the eye.
-    a.copy(neck).addScaledVector(spine, -0.02);
-    this.seg(a, head, 0.04);
-    this.q.setFromAxisAngle(this.a.crossVectors(back, spine).normalize(), -p.aimPitch * 0.75);
-    if (this.a.dot(side) < 0) this.q.invert();
-    // Armour first, still in the frame of the chest: nothing on the ordinary ones.
-    const k = heavy > 0 ? 1 : 0;
-    const armour = this.armour;
-    armour[0].copy(chest).addScaledVector(back, -0.15).addScaledVector(spine, 0.05);
-    for (let i = 0; i < 2; i++) armour[1 + i].copy(neck).addScaledVector(side, (i ? 1 : -1) * 0.37).addScaledVector(spine, 0.03);
-    for (let i = 0; i < 2; i++) armour[3 + i].copy(neck).addScaledVector(side, (i ? 1 : -1) * 0.07).addScaledVector(back, 0.17).addScaledVector(spine, 0.08);
-    this.c.copy(spine); this.d.copy(back);
-    spine.applyQuaternion(this.q);
-    back.applyQuaternion(this.q);
-    this.pos.copy(head).addScaledVector(spine, 0.035);
-    this.block(CHUNK, this.pos, 0.165, 0.27, 0.2);
-    this.pos.copy(head).addScaledVector(back, -0.055).addScaledVector(spine, 0.0);
-    this.block(CHUNK, this.pos, 0.175, 0.1, 0.13);
+    // The head turns up or down with the eye.
+    this.q.setFromAxisAngle(side, p.aimPitch * 0.75);
+    this.m.makeBasis(side, a.copy(spine).applyQuaternion(this.q), b.copy(back).applyQuaternion(this.q)).setPosition(head);
+    this.put(BONE.head);
     // The slit goes out with a stutter when it dies.
     const lit = p.dead < 0 ? 1 : p.dead < 0.7 && Math.sin(p.dead * 47) > p.dead * 1.6 - 0.6 ? 1 : 0;
-    this.pos.copy(head).addScaledVector(back, -0.124);
-    this.mark(this.pos, 0.15 * lit, 0.026 * lit, 0.02 * lit, grow);
-    this.pos.addScaledVector(spine, 0.075);
-    this.mark(this.pos, 0.09 * lit * k, 0.018 * lit * k, 0.02 * lit * k, grow);
-    this.pos.copy(head).addScaledVector(back, -0.16);
+    this.data.set([p.fade, heavy > 0 ? 1 : 0, lit, grow], (this.used * ROW + ROW - 1) * 4);
+    this.pos.copy(head).addScaledVector(b, -0.13);
     if (this.falling) this.pos.applyMatrix4(this.death);
-    const glow = lit * p.fade * (1 + 0.35 * k);
-    this.m.makeScale(glow, glow, glow).setPosition(this.pos);
-    const wasFalling = this.falling;
-    this.falling = false;
-    this.put(HALO);
-    this.falling = wasFalling;
-    spine.copy(this.c); back.copy(this.d);
-    this.block(CHUNK, armour[0], 0.38 * k, 0.33 * k, 0.09 * k);
-    for (let i = 0; i < 2; i++) this.block(CHUNK, armour[1 + i], 0.17 * k, 0.1 * k, 0.3 * k);
-    for (let i = 0; i < 2; i++) this.block(CHUNK, armour[3 + i], 0.05, 0.3, 0.07);
-
-    // Cold strips down the spine and one on the chest, so they read from any side.
-    for (let i = 0; i < 2; i++) {
-      this.pos.copy(chest).addScaledVector(back, 0.258 * (wide * 0.5 + 0.5)).addScaledVector(side, (i ? 1 : -1) * 0.05).addScaledVector(spine, 0.06);
-      this.mark(this.pos, 0.018 * lit, 0.2 * lit, 0.016 * lit, Math.min(grow, 1.6));
-    }
-    this.pos.copy(chest).addScaledVector(back, -0.128 * wide - 0.07 * k).addScaledVector(spine, 0.05);
-    this.mark(this.pos, 0.02 * lit, 0.11 * lit, 0.016 * lit, grow);
+    const glow = lit * p.fade * (heavy > 0 ? 1.35 : 1);
+    this.halos.setMatrixAt(this.used, this.m.makeScale(glow, glow, glow).setPosition(this.pos));
 
     if (this.falling) {
       out.hips.applyMatrix4(this.death);
@@ -441,18 +352,14 @@ export class Bodies {
     const spread = 1.1 * p.fade * (p.dead >= 0 ? 1 + Math.min(1, p.dead) * 0.5 : 1);
     this.pos.copy(p.position).y += 0.025;
     if (p.dead >= 0) this.pos.addScaledVector(p.fall, 0.7 * Math.min(1, p.dead / FALL_TIME));
-    this.m.makeScale(spread, 1, spread).setPosition(this.pos);
-    this.put(SHADOW);
+    this.shadows.setMatrixAt(this.used++, this.m.makeScale(spread, 1, spread).setPosition(this.pos));
   }
 
-  private readonly armour = Array.from({ length: 5 }, () => new THREE.Vector3());
-
   dispose(): void {
-    for (const m of this.meshes) {
-      m.geometry.dispose();
-      (m.material as THREE.Material).dispose();
-      m.dispose();
-    }
+    for (const m of [this.body, this.shadows, this.halos]) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); }
+    this.shadows.dispose();
+    this.halos.dispose();
+    this.bones.dispose();
     this.shadowTex.dispose();
   }
 }

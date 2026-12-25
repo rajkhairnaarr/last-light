@@ -797,13 +797,9 @@ describe('a flying player', () => {
       const rise = out.muzzle.y - out.neck.y;
       expect(rise).toBeGreaterThan(Math.sin(pitch) * 0.7 - 0.1);
       expect(out.head.y).toBeGreaterThan(out.chest.y + 0.2);
-      // Arm segments are instances 7..10 of the limbs: none may stretch much past its length.
-      const limbs = bodies.group.children[0] as THREE.InstancedMesh, m = new THREE.Matrix4(), s = V(0, 0, 0);
-      for (let i = 7; i < 11; i++) {
-        limbs.getMatrixAt(i, m);
-        s.setFromMatrixScale(m);
-        expect(s.y, `arm ${i} at ${pitch}`).toBeLessThan(0.36);
-      }
+      // Bones 7..10 are the arms, three texels each, y in the second column: none may stretch much past its length.
+      const { data } = ((bodies.group.children[0] as THREE.Mesh).userData.bones as THREE.DataTexture).image as unknown as { data: Float32Array };
+      for (let i = 7; i < 11; i++) expect(Math.hypot(data[i * 12 + 1], data[i * 12 + 5], data[i * 12 + 9]), `arm ${i} at ${pitch}`).toBeLessThan(1.1);
     }
     bodies.dispose();
   });
