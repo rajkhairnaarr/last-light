@@ -148,7 +148,7 @@ export function createRockMaterial(kind: 'cliff' | 'stone' | 'arch', tex: THREE.
           tone = mix(tone, 0.78, 0.45 * calm);
           // Pale stone: marble under the weather, not black crag.
           float turf = smoothstep(0.03, 0.09, diffuseColor.g - diffuseColor.b);
-          diffuseColor.rgb = mix(mix(diffuseColor.rgb, vec3(0.66, 0.64, 0.70), 0.42), diffuseColor.rgb * vec3(0.75, 1.75, 0.95), turf) * mix(tone, 0.95, 0.2);
+          diffuseColor.rgb = mix(mix(diffuseColor.rgb, vec3(0.60, 0.58, 0.59), 0.30), diffuseColor.rgb * vec3(0.75, 1.75, 0.95), turf) * mix(tone, 0.95, 0.2);
           // Moss and pale lichen settle where rain does, above the splash.
           float high = smoothstep(2.5, 8.0, vFogWorld.y);
           float moss = smoothstep(0.30, 0.75, up + (r1.a - 0.4) * 0.7) * ${cliff ? 'high' : '0.12 * smoothstep(1.6, 3.0, vFogWorld.y)'};
@@ -178,20 +178,22 @@ export function createMarbleMaterial(tex: THREE.Texture | null, lite = false): T
           vec2 q = gN.y > max(gN.x, gN.z) ? wp.xz : gN.x > gN.z ? wp.zy : wp.xy;
           vec4 r1 = texture2D(uRock, q), r2 = texture2D(uRock, q * 3.3 + 0.4);
           float gilt = smoothstep(2.0, 5.0, diffuseColor.r / max(diffuseColor.b, 0.01)), up = inverseTransformDirection(normal, viewMatrix).y;
-          diffuseColor.rgb *= (0.80 + 0.45 * r1.a) * (0.72 + 0.28 * r1.b * r2.b);
+          // Rain has run down it for ages: dark streaks under every ledge, clean stone where it is washed.
+          float run = texture2D(uRock, vec2((vFogWorld.x + vFogWorld.z) * 0.045, vFogWorld.y * 0.006)).a;
+          diffuseColor.rgb *= (0.62 + 0.75 * r1.a) * (0.45 + 0.55 * r1.b * r2.b) * mix(1.0, 0.50 + 0.9 * run, 1.0 - gilt);
           // Moss only where rain lies, and the dark wet foot in the sea.
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.10, 0.28, 0.13), 0.5 * smoothstep(0.72, 0.98, up + (r1.a - 0.4) * 0.5) * (1.0 - gilt));
           diffuseColor.rgb *= 1.0 - 0.6 * smoothstep(5.0, 0.5, vFogWorld.y + (r1.a - 0.4) * 4.0);
-          normal = normalize(normal + (viewMatrix * vec4(vec3(r2.x - 0.5, r2.y - 0.5, 0.5 - r2.x) * 0.35, 0.0)).xyz);
+          normal = normalize(normal + (viewMatrix * vec4(vec3(r2.x - 0.5, r2.y - 0.5, 0.5 - r2.x) * 0.9, 0.0)).xyz);
         }`)
       .replace('#include <opaque_fragment>', `
         float around = 1.0 - max(dot(normal, normalize(vViewPosition)), 0.0);
         vec3 gW = inverseTransformDirection(normal, viewMatrix);
         // The low sun behind it runs along its edges and glows through; the sea lights it from below.
         float sun = max(dot(gW, uSunDir) * 0.75 + 0.25, 0.0);
-        outgoingLight += diffuseColor.rgb * (vec3(0.24, 0.24, 0.27) + vec3(0.04, 0.17, 0.19) * max(-gW.y * 0.6 + 0.2, 0.0) + uGlowCol * vec3(1.0, 0.80, 0.62) * sun * sun * (0.5 + 5.0 * around * around));
+        outgoingLight += diffuseColor.rgb * (vec3(0.085, 0.09, 0.105) + vec3(0.04, 0.17, 0.19) * max(-gW.y * 0.6 + 0.2, 0.0) + uGlowCol * vec3(1.0, 0.80, 0.62) * sun * sun * (0.5 + 5.0 * around * around));
         float metal = smoothstep(2.0, 5.0, vColor.r / max(vColor.b, 0.01));
-        outgoingLight += metal * vec3(1.0, 0.50, 0.09) * (0.10 + 0.9 * pow(max(dot(gW, normalize(uSunDir + vec3(0.0, 0.9, 0.0))), 0.0), 3.0) + 0.7 * around * around);
+        outgoingLight += metal * vec3(1.0, 0.50, 0.09) * vColor.r * (0.03 + 1.6 * pow(max(dot(gW, normalize(uSunDir + vec3(0.0, 0.9, 0.0))), 0.0), 3.0) + 1.6 * around * around);
         #include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => 'marble';

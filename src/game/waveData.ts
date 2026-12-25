@@ -20,15 +20,20 @@ export interface WaveDef {
 
 /** Sized for somebody who flies and kills with one cut: numbers and fire make the fight, not their armour. */
 export const WAVES: readonly WaveDef[] = [
-  { title: 'The foredeck', line: 'They found the ship. Hold the bow.', areas: ['foredeck'], total: 14, active: 5, heavyEvery: 0, health: 80, aim: 1.3, danger: 2.2, shooters: 2 },
-  { title: 'The bridge', line: 'More of them, on the roofs. Do not stop moving.', areas: ['bridge', 'foredeck'], total: 18, active: 6, heavyEvery: 7, health: 90, aim: 1.6, danger: 2.8, shooters: 3 },
-  { title: 'The dock', line: 'They are cutting off the outpost. Clear the way to land.', areas: ['dock'], total: 22, active: 7, heavyEvery: 6, health: 100, aim: 1.9, danger: 3.4, shooters: 3 },
-  { title: 'The shore', line: 'Armoured units among the rocks. Break through.', areas: ['shore'], total: 26, active: 8, heavyEvery: 5, health: 100, aim: 2.2, danger: 4, shooters: 4 },
-  { title: 'The last stand', line: 'Everything they have left stands between you and the boat.', areas: ['shore', 'dock'], total: 32, active: 9, heavyEvery: 4, health: 100, aim: 2.6, danger: 4.8, shooters: 5 },
+  { title: 'The foredeck', line: 'They have come for the sword.', areas: ['foredeck'], total: 14, active: 5, heavyEvery: 0, health: 80, aim: 1.3, danger: 2.2, shooters: 2 },
+  { title: 'The bridge', line: 'They feel nothing. Not even fear of you.', areas: ['bridge', 'foredeck'], total: 18, active: 6, heavyEvery: 7, health: 90, aim: 1.6, danger: 2.8, shooters: 3 },
+  { title: 'The dock', line: 'The god still watches. Its hand is open.', areas: ['dock'], total: 22, active: 7, heavyEvery: 6, health: 100, aim: 1.9, danger: 3.4, shooters: 3 },
+  { title: 'The shore', line: 'It wants the sword back. Not yet.', areas: ['shore'], total: 26, active: 8, heavyEvery: 5, health: 100, aim: 2.2, danger: 4, shooters: 4 },
+  { title: 'The last stand', line: 'Everything they have left. Everything you have left.', areas: ['shore', 'dock'], total: 32, active: 9, heavyEvery: 4, health: 100, aim: 2.6, danger: 4.8, shooters: 5 },
 ];
 export const HEAVY_HEALTH = 210;
 /** Robots that come after the player on the way to the boat, and how many at once. */
 export const CHASE = { total: 14, active: 6 } as const;
 
-export const OPENING = ['The last of us are on that boat.', 'Five waves stand between you and the light.'] as const;
-export const CLOSING = ['Behind us, the machines keep searching.', 'Ahead, there is still light.'] as const;
+/**
+ * The story, told in a few lines and by the place itself. The machines put out every light there was. A god stood against them:
+ * they tore off its sword arm and the sea took it to the waist. The sword, the last light, fell to the player.
+ * All through the fight the god's open hand seems to ask for it back. In the closing scene we learn what it meant.
+ */
+export const OPENING = ['The machines put out every light on Earth.', 'A god stood in their way. They tore off its arm.', 'Its sword fell to you.'] as const;
+export const CLOSING = ['Its hand was never asking for the sword.', 'It was letting go.'] as const;

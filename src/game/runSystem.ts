@@ -7,9 +7,11 @@ export const LEAVE = { time: 13, skipAfter: 1.2, back: 2.4 } as const;
 /** How near the boat counts as aboard: walking up the plank, or landing on it. */
 const ABOARD = 3.4;
 
-/** The way out: down the channel, then west between the headland and the second slab. */
-const WAY = new THREE.CatmullRomCurve3([[8.6, -57.3], [3, -73], [-12, -89], [-38, -104], [-74, -124], [-118, -160], [-176, -236]].map(([x, z]) => new THREE.Vector3(x, 0, z)));
+/** The way out: down the channel, then west between the headland and the second slab, under the giant's arm. */
+const WAY = new THREE.CatmullRomCurve3([[8.6, -57.3], [3, -73], [-12, -89], [-38, -104], [-74, -122], [-118, -146], [-172, -196], [-215, -270]].map(([x, z]) => new THREE.Vector3(x, 0, z)));
 const WAY_LENGTH = WAY.getLength();
+/** Where the closing scene ends: high over the bow, looking out past the hand to the giant and the sun. */
+const REVEAL = new THREE.Vector3(12, 32, -36), BEYOND = new THREE.Vector3(-49, 35, -114);
 
 /** Supplies, boarding, the closing scene and the records. The waves themselves are stepped with the enemies. */
 export function createRunSystem(ctx: GameContext): System {
@@ -32,18 +34,19 @@ export function createRunSystem(ctx: GameContext): System {
   }
 
   function camera(dt: number): void {
-    // Follows low in the wake, then lets the boat go on alone toward the light.
-    const chase = smooth(t, 0.5, 3.5), stay = smooth(t, 7.5, 12);
-    const back = 12 + 10 * stay;
-    want.set(boat.x - ahead.x * back - ahead.z * 1.6, 3.4 + 1.0 * chase + 3.2 * stay, boat.z - ahead.z * back + ahead.x * 1.6);
+    // Follows low in the wake, then rises to show what the last lines speak of: the open hand, the god, and the boat small below them.
+    const chase = smooth(t, 0.5, 3), stay = smooth(t, 3.2, 8);
+    want.set(boat.x - ahead.x * 12 - ahead.z * 1.6, 3.4 + chase, boat.z - ahead.z * 12 + ahead.x * 1.6).lerp(REVEAL, stay);
     if (t <= dt * 1.5) hold.copy(want);
-    else hold.lerp(want, 1 - Math.exp(-(2.6 - 2.1 * stay) * dt));
-    look.set(boat.x + ahead.x * (6 + 10 * stay), 2.6 + 3.5 * stay, boat.z + ahead.z * (6 + 10 * stay));
+    else hold.lerp(want, 1 - Math.exp(-2.6 * dt));
+    // Never quite still: a slow drift toward the light.
+    if (stay >= 1) hold.addScaledVector(ahead, 0.012);
+    look.set(boat.x + ahead.x * 6, 2.6, boat.z + ahead.z * 6).lerp(BEYOND, stay);
     const c = ctx.camera;
     c.position.copy(hold);
     c.up.set(0, 1, 0);
     c.lookAt(look);
-    const fov = 52;
+    const fov = 52 + 6 * stay;
     if (Math.abs(c.fov - fov) > 0.01) { c.fov = fov; c.updateProjectionMatrix(); }
   }
 

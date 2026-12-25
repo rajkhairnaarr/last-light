@@ -100,9 +100,13 @@ def hand(p):
     crack = np.abs(noise(p, 13, 61) + .35 * noise(p, 4, 62)); d = np.maximum(d, -(crack * 24 - .2) - np.maximum(-d - .7, 0) * 3)
     return d + .22 * noise(p, 5, 71) + .1 * noise(p, 2, 72)
 def hand_gold(p):
-    q = p - V(0, -11, -3); r = np.hypot(q[..., 0], q[..., 2] - q[..., 1] * .2)
-    d = np.hypot(np.maximum(np.abs(r - 9.0) - .7, 0), np.maximum(np.abs(q[..., 1]) - 2.6, 0)) - .5
-    return np.minimum(d, np.hypot(np.maximum(np.abs(r - 9.6) - .5, 0), np.maximum(np.abs(np.abs(q[..., 1]) - 2.7) - .3, 0)) - .5)
+    """Bracelet: two cords and between them a row of rays, like the guard of the sword."""
+    q = p - V(0, -8.6, -2.4); r, a, y = np.hypot(q[..., 0], q[..., 2] - q[..., 1] * .2), np.arctan2(q[..., 0], q[..., 2]), q[..., 1]
+    d = np.hypot(np.maximum(np.abs(r - 8.4) - .35, 0), np.maximum(np.abs(y) - 2.2, 0)) - .15
+    cords = np.hypot(r - 8.9, np.abs(y) - 2.5) - .55
+    step = 2 * np.pi / 26; b = (a - np.round(a / step) * step) * r
+    rays = np.maximum(np.abs(b) - np.clip(.62 * (2.4 - y) / 4.6, 0, 1), np.maximum(np.abs(y) - 2.2, np.abs(r - 9) - .45)) * .8
+    return np.minimum(np.minimum(d, cords), rays)
 def mesh(f, lo, hi, size, tris, near):
     ax = [np.arange(a, b + size, size, np.float32) for a, b in zip(lo, hi)]; d = np.empty([len(a) for a in ax], np.float32)
     for i, x in enumerate(ax[0]): d[i] = f(np.stack(np.meshgrid([x], ax[1], ax[2], indexing='ij'), -1).astype(np.float32))[0]
@@ -122,7 +126,7 @@ def pack(m, unit):
     return f"{{ unit: {unit}, gold: {gold}, at: '{enc((v / unit).round().astype('<i2'))}', out: '{enc((n * 127).round().astype('i1'))}', shade: '{enc((s * 255).astype('u1'))}', tri: '{enc(t.astype('<u2'))}' }}"
 if __name__ == '__main__':
     B = join(mesh(body, (-92, -12, -52), (122, 200, 112), 1.5, 11000, (3, 8, 18)), mesh(body_gold, (-64, 105, -24), (70, 238, 10), 1.0, 1700, (3,)))
-    H = join(mesh(hand, (-28, -48, -26), (26, 53, 18), .5, 8000, (1.2, 3, 7)), mesh(hand_gold, (-12, -17, -16), (12, -5, 11), .35, 900, (1,)))
+    H = join(mesh(hand, (-28, -48, -26), (26, 53, 18), .5, 8000, (1.2, 3, 7)), mesh(hand_gold, (-12, -17, -16), (12, -3, 11), .22, 3000, (1,)))
     out = pathlib.Path(__file__).parents[2] / 'src/level/giantData.ts'
     out.write_text('// Made by tools/assets/giant.py. Corners in units, outward directions, shade, triangles. Corners from `gold` on are gilded.\n/* eslint-disable */\nexport interface Sculpture { unit: number; gold: number; at: string; out: string; shade: string; tri: string }\n'
         f'export const BODY: Sculpture = {pack(B, .01)};\nexport const HAND: Sculpture = {pack(H, .004)};\n')

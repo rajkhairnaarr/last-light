@@ -15,7 +15,7 @@ export interface ShadowBox { center: THREE.Vector3; halfWidth: number; up: numbe
 export function createLightRig(ctx: GameContext, box: ShadowBox): THREE.Group {
   const rig = new THREE.Group();
   rig.name = 'light-rig';
-  const sun = new THREE.DirectionalLight(new THREE.Color(1, 0.74, 0.50), 6.6);
+  const sun = new THREE.DirectionalLight(new THREE.Color(1, 0.72, 0.46), 10.5);
   sun.name = 'sun';
   sun.castShadow = true;
   const cam = sun.shadow.camera;
@@ -30,7 +30,7 @@ export function createLightRig(ctx: GameContext, box: ShadowBox): THREE.Group {
   sun.target.position.copy(box.center);
 
   // Fill leans toward the open mouth, so faces in shade still turn.
-  const fill = new THREE.HemisphereLight(new THREE.Color(0.66, 0.86, 1.12), new THREE.Color(0.22, 0.31, 0.38), 1.35);
+  const fill = new THREE.HemisphereLight(new THREE.Color(0.66, 0.80, 1.0), new THREE.Color(0.10, 0.15, 0.19), 0.92);
   fill.position.set(-0.25, 1, -0.75);
   rig.add(sun, sun.target, fill);
   active = { sun, center: box.center };

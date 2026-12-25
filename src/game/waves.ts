@@ -11,7 +11,7 @@ export interface WaveHost {
 
 export const PACE = {
   /** Seconds of flight before the first wave, before a retried one, and between two waves. */
-  opening: 7, retry: 3, breather: 5,
+  opening: 10.6, retry: 3, breather: 5,
   minDistance: 15,
   /** After this long without a hidden place to come from, they come in plain sight, further off. */
   patience: 2.5, openDistance: 20,
@@ -138,7 +138,7 @@ export function createWaves(ctx: GameContext, host: WaveHost, random: () => numb
     nextAt = clock + 4;
     host.tune(1.8, 4, 3.4);
     run.area.copy(ctx.level.extraction.position).y += 2;
-    say('Reach the boat', 'The TERN will not wait long. Follow the marker.');
+    say('Reach the boat', 'The last of us are aboard. Bring them the light.');
   }
 
   /** From the saved checkpoint, or from the start. */
@@ -182,7 +182,7 @@ export function createWaves(ctx: GameContext, host: WaveHost, random: () => numb
       clock += dt;
       run.time += dt;
       if (run.stage === 'ready') {
-        if (opened === 1 && clock > 3.6) { opened = 2; say('', OPENING[1]); }
+        if (opened > 0 && opened < OPENING.length && clock > 3.5 * opened) say('', OPENING[opened++]);
         if ((timer -= dt) <= 0) startWave();
       } else if (run.stage === 'fight') {
         const def = WAVES[run.wave];

@@ -91,7 +91,7 @@ export function createMenus(ctx: GameContext): { system: System; open(): void } 
   });
   const wonChoices = el('div', 'menu-choices');
   wonChoices.append(toMenu, again);
-  wonPanel.append(el('h2', '', 'You made it out'), el('p', 'menu-won-line', 'The last light is still burning.'), results, wonChoices);
+  wonPanel.append(el('h2', '', 'You made it out'), el('p', 'menu-won-line', 'The last light is yours to carry.'), results, wonChoices);
   won.append(wonPanel);
   const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
   function showResults(): void {

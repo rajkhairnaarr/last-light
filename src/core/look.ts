@@ -2,15 +2,15 @@ import * as THREE from 'three';
 import type { LookParams } from './types';
 
 export const DEFAULT_LOOK: Readonly<LookParams> = {
-  exposure: 0.76,
+  exposure: 0.80,
   contrast: 1.46,
   saturation: 0.95,
-  shadowTint: 0x0a1119,
+  shadowTint: 0x070e1a,
   highlightTint: 0xffd2a0,
-  hazeColor: 0x5c78a8,
-  haze: 1.05,
+  hazeColor: 0x41648f,
+  haze: 0.85,
   grain: 0.26,
-  halation: 0.8,
+  halation: 0.6,
   vignette: 0.5,
   sunAzimuth: 35,
   sunElevation: 9,

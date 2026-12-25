@@ -6,7 +6,7 @@ import { BODY, HAND, type Sculpture } from './giantData';
  * One open hand comes up again where the player flies. The sword it asks for is the player's.
  * The shapes are sculpted offline by tools/assets/giant.py.
  */
-export const GIANT = { x: -215, z: -165, yaw: 0.95 };
+export const GIANT = { x: -229, z: -153, yaw: 1.0 };
 export const GIANT_HAND = { x: -19, y: 14, z: -127, yaw: 0.12, tilt: 0.2 };
 
 const bytes = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer;
@@ -17,7 +17,7 @@ function carve(from: Sculpture, place: THREE.Matrix4): THREE.BufferGeometry {
   for (let i = 0; i < shade.length; i++) {
     const k = 0.12 + 0.88 * (shade[i] / 255), gold = i >= from.gold;
     // Darkness gathers in the folds and cracks, a little violet in it.
-    col.set(gold ? [0.95 * k, 0.56 * k, 0.12 * k] : [0.80 * k, 0.78 * k, 0.80 * k + 0.02], i * 3);
+    col.set(gold ? [0.95 * k, 0.50 * k, 0.09 * k] : [0.80 * k, 0.78 * k, 0.80 * k + 0.02], i * 3);
   }
   g.setAttribute('position', new THREE.BufferAttribute(at, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(Float32Array.from(new Int8Array(bytes(from.out)), (v) => v / 127), 3));

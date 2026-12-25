@@ -115,9 +115,9 @@ void main() {
   // Cold world, gold god: the storm stays blue steel, and only fire and the last sun burn warm.
   float warmth = smoothstep(0.24, 0.56, c.r - c.b);
   // What is only beige goes cold; what truly burns goes gold.
-  c *= mix(vec3(0.86, 1.0, 1.24), vec3(1.06, 1.0, 0.88), warmth);
+  c *= mix(vec3(0.85, 1.0, 1.20), vec3(1.06, 1.0, 0.88), warmth);
   l = dot(c, vec3(0.299, 0.587, 0.114));
-  c = max(mix(vec3(l) * vec3(0.95, 1.0, 1.06), c, uSaturation * mix(1.22, 1.14, warmth)), 0.0);
+  c = max(mix(vec3(l) * vec3(0.95, 1.0, 1.06), c, uSaturation * mix(0.98, 1.08, warmth)), 0.0);
   // Split tone: shadows lean to the shadow tint and never fall below it, highlights roll to the pale warm tint.
   float sh = 1.0 - smoothstep(0.0, 0.42, l);
   vec3 hueS = uShadow / max(dot(uShadow, vec3(0.299, 0.587, 0.114)), 0.001);

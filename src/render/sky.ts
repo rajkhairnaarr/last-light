@@ -31,11 +31,11 @@ export function createSky(): THREE.Mesh {
         float away = 1.0 - max(dot(normalize(dn.xz + 1e-5), normalize(uSunDir.xz)), 0.0);
         float shut = smoothstep(0.13, 0.42, dn.y + away * 0.34 + (torn - 0.6) * 0.16);
         float under = exp(-max(dn.y, 0.0) * 5.0) * exp(-away * 5.0);
-        vec3 storm = mix(vec3(0.15, 0.20, 0.33), vec3(0.17, 0.14, 0.36), smoothstep(0.1, 0.7, dn.y)) * (0.24 + 1.1 * torn * torn) + uGlowCol * vec3(0.42, 0.21, 0.09) * under * smoothstep(0.35, 0.95, torn);
+        vec3 storm = mix(vec3(0.095, 0.16, 0.27), vec3(0.075, 0.115, 0.235), smoothstep(0.1, 0.7, dn.y)) * (0.24 + 1.1 * torn * torn) + uGlowCol * vec3(0.42, 0.21, 0.09) * under * smoothstep(0.35, 0.95, torn);
         // The last light catches the bellies of the clouds, on the sun's side only. The rest is cold.
         storm += vec3(0.62, 0.24, 0.06) * exp(-max(dn.y, 0.0) * 3.4) * smoothstep(0.3, 0.9, torn) * 0.75 * smoothstep(0.35, 0.02, away);
-        // Between the fire and the cold, a band of rose.
-        storm += vec3(0.46, 0.10, 0.27) * exp(-away * 1.7) * exp(-max(dn.y - 0.1, 0.0) * 2.6) * (0.25 + 0.75 * smoothstep(0.35, 0.95, torn));
+        // Between the fire and the cold, a thin band of rose.
+        storm += vec3(0.27, 0.14, 0.15) * exp(-away * 1.7) * exp(-max(dn.y - 0.1, 0.0) * 2.6) * (0.25 + 0.75 * smoothstep(0.35, 0.95, torn));
         t = mix(t, dot(t, vec3(0.3, 0.6, 0.1)) * vec3(0.72, 0.98, 1.3), smoothstep(0.03, 0.3, away + max(dn.y - 0.12, 0.0)));
         vec3 c = mix(mix(t * mix(vec3(1.25, 0.92, 0.66), vec3(0.9, 1.0, 1.12), smoothstep(0.03, 0.3, away)), storm, shut), vAir, vMix);
         // The sun: a small bright disc in a soft bloom, veiled by the clouds around it.

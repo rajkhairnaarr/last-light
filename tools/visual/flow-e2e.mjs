@@ -145,7 +145,7 @@ async function run(width, height) {
   await tap('.menu-title button:has-text("Play")');
   s = await read();
   check(s.phase === 'playing' && !s.paused && s.screen === 'none' && s.fire && !s.perf, 'Play starts, controls up, no frame-rate line');
-  await step(9);
+  await step(12);
   s = await read();
   check(s.stage === 'fight' && s.wave === 0, 'wave 1 begins', `${s.stage} ${s.wave}`);
   await tap('.ctl-pause');
@@ -223,7 +223,7 @@ async function run(width, height) {
   await step(2);
   s = await read();
   check(!s.pause && !s.fire, 'no controls in the closing scene');
-  check(/machines|light/i.test(s.note), 'the closing words show', `"${s.note}"`);
+  check(/hand|letting go/i.test(s.note), 'the closing words show', `"${s.note}"`);
   await hidden(true);
   await hidden(false);
   s = await read();

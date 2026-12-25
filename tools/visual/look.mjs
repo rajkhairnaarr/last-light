@@ -64,7 +64,7 @@ await page.evaluate(() => {
 });
 const shots = [];
 if (what === 'leave') {
-  await page.evaluate(() => { const { ctx } = window.__game; ctx.enemies.clear(); ctx.state.setPhase('extraction'); ctx.run.stage = 'idle'; });
+  await page.evaluate(() => { const { ctx } = window.__game; ctx.enemies.clear(); ctx.state.setPhase('extraction'); ctx.run.stage = 'idle'; ctx.player.teleport(ctx.player.position, 0, 0); });
   for (let i = 0, was = 0; i < 6; i++) {
     const until = [0.6, 2.5, 4.5, 7.5, 10, 12.7][i], steps = Math.round((until - was) * 30); was = until;
     await page.evaluate((n) => { const { ctx, engine } = window.__game, r = ctx.pipeline.render; ctx.pipeline.render = () => {}; for (let i = 1; i < n; i++) engine.step(1 / 30); ctx.pipeline.render = r; engine.step(1 / 30); }, steps);

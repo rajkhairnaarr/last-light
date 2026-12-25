@@ -65,8 +65,8 @@ export function createWaterMaterial(shore: ShoreMap, lite: boolean): THREE.Shade
         #endif
         // Body colour: clear teal, paler over the shallows and where light passes through a crest.
         float shallow = exp(-near * 0.32);
-        vec3 body = mix(vec3(0.006, 0.125, 0.175), vec3(0.045, 0.460, 0.430), shallow);
-        body += vec3(0.02, 0.22, 0.20) * smoothstep(0.45, 0.95, ta.z * 0.5 + tb.z * 0.5) * (0.35 + 0.65 * lit);
+        vec3 body = mix(vec3(0.004, 0.050, 0.075), vec3(0.030, 0.270, 0.260), shallow);
+        body += vec3(0.010, 0.130, 0.125) * smoothstep(0.5, 0.95, ta.z * 0.5 + tb.z * 0.5) * (0.35 + 0.65 * lit);
         #ifdef LITE
         // A flat sea mirrors the very haze it fades into: same direction, one evaluation.
         vec3 air = atmoHazeG(-v, 1.0), col = mix(body, atmoMirrorL(vW, normalize(r), 2.5, air), f);
