@@ -94,11 +94,12 @@ export function buildMachine(): THREE.InstancedBufferGeometry {
   const T: [number, number] = [BONE.torso, BONE.torso];
   const feet = [BONE.footL, BONE.footR], shins = [BONE.shinL, BONE.shinR], thighs = [BONE.thighL, BONE.thighR], arms = [BONE.armL, BONE.armR], fores = [BONE.foreL, BONE.foreR];
 
-  // Feet: a heavy split hoof, sole flat on the ground, steel over the instep.
-  for (const [x, turn] of [[-0.03, 0.1], [0.03, -0.1]]) add(feet, 1, loft([[-0.05, 0.03, 0.034], [0.06, 0.032, 0.036, 0, 0.002], [0.17, 0.028, 0.026, 0, 0.012], [0.225, 0.014, 0.012, 0, 0.026]], 8, 3.4).rotateX(-Math.PI / 2).rotateY(turn).translate(x, 0.036, 0));
-  add(feet, 2, loft([[0, 0.046, 0.034], [0.09, 0.038, 0.028, 0, 0.004], [0.115, 0.022, 0.016, 0, 0.012]], 8, 3.2).rotateX(Math.PI / 2).translate(0, 0.034, 0));
-  add(feet, 0, shell([[0.03, 0.062, 0.12, 0, -0.03], [0.075, 0.056, 0.085, 0, -0.014], [0.125, 0.046, 0.052, 0, 0]], -1.5, 1.5, 8, 0.012, 0.1));
-  add(feet, 2, new THREE.CylinderGeometry(0.036, 0.036, 0.1, 10).toNonIndexed().rotateZ(Math.PI / 2).translate(0, 0.078, 0.006));
+  // Feet: armoured boots. A black sole, a steel toe, a plate over the instep, a spur at the heel.
+  add(feet, 2, slab([[0.1, 0], [0.1, 0.03], [0.085, 0.045], [-0.14, 0.04], [-0.2, 0.03], [-0.215, 0.012], [-0.2, 0]], 0.112, 0.008));
+  add(feet, 1, loft([[-0.09, 0.052, 0.052, 0, 0.012], [0.03, 0.056, 0.05, 0, 0.004], [0.13, 0.05, 0.034, 0, 0.012], [0.19, 0.036, 0.016, 0, 0.022]], 12, 3.4).rotateX(-Math.PI / 2).translate(0, 0.05, 0));
+  add(feet, 0, shell(flow([[0.045, 0.062, 0.168, 0, -0.012], [0.075, 0.061, 0.135, 0, -0.008], [0.11, 0.056, 0.085, 0, -0.002], [0.15, 0.05, 0.058]], 2), -1.62, 1.62, 14, 0.012, 0.06, 2.8));
+  add(feet, 0, slab([[0.06, 0.03], [0.115, 0.028], [0.125, 0.07], [0.1, 0.15], [0.06, 0.12]], 0.05, 0.008));
+  add(feet, 2, new THREE.CylinderGeometry(0.04, 0.04, 0.108, 12).toNonIndexed().rotateZ(Math.PI / 2).translate(0, 0.085, 0.006));
 
   // Shins: a full greave with a ridge, a calf of black cable, and a guard over the knee.
   add(shins, 2, loft([[0, 0.034, 0.036], [0.14, 0.04, 0.046, 0, 0.008], [0.32, 0.058, 0.07, 0, 0.016], [0.44, 0.046, 0.05], [0.48, 0.04, 0.042]], 10));
