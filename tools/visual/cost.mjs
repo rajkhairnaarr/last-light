@@ -1,8 +1,8 @@
-/** What each part of a frame costs: node tools/visual/cost.mjs [--q medium]. Software GL, so compare the numbers only with each other. */
+/** What each part of a frame costs: node tools/visual/cost.mjs [--q medium] [--dir other build]. Software GL, so compare the numbers only with each other. */
 import { resolve } from 'node:path';
 import { ROOT, bootGame, launchBrowser, startServer, watchErrors } from './server.mjs';
-const q = process.argv[process.argv.indexOf('--q') + 1] ?? 'medium', port = 4180 + ['low', 'medium', 'high'].indexOf(q);
-const server = await startServer(resolve(ROOT, 'dist-link'), port), browser = await launchBrowser();
+const q = process.argv.includes('--q') ? process.argv[process.argv.indexOf('--q') + 1] : 'medium', port = 4180 + ['low', 'medium', 'high'].indexOf(q);
+const server = await startServer(resolve(ROOT, process.argv.includes('--dir') ? process.argv[process.argv.indexOf('--dir') + 1] : 'dist-link'), port), browser = await launchBrowser();
 const page = await browser.newPage({ viewport: { width: 750, height: 346 } });
 await page.addInitScript(() => { const c = WebGL2RenderingContext.prototype, f = c.renderbufferStorageMultisample; c.renderbufferStorageMultisample = function (t, n, ...r) { f.call(this, t, 0, ...r); }; });
 await bootGame(page, watchErrors(page), `${server.url}?touch=1&menu=0&q=${process.argv.includes('--q') ? q : 'medium'}`);
