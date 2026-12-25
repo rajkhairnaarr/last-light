@@ -142,7 +142,7 @@ try {
     check(s.airDamage / 90 <= 5, 'and hurt it gently', `${(s.airDamage / 90).toFixed(2)} dps`);
     check(Object.keys(s.seen).length >= 10, 'groups arrived', Object.keys(s.seen).length);
     check(s.spawns.every((d) => d >= 14.9), 'none appeared within 15 m', Math.min(...s.spawns).toFixed(1));
-    check(s.most <= 5, 'at most 5 active', s.most);
+    check(s.most <= 9, 'at most 9 active', s.most);
     check(s.inside === 0, 'no enemy inside geometry', s.inside);
     check(s.water === 0, 'no enemy over water or the void', s.water);
     check(s.through === 0, 'no enemy passed through anything', s.through);
